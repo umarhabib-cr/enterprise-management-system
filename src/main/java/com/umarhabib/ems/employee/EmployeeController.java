@@ -75,6 +75,8 @@ public class EmployeeController {
         Employee employee = find(id);
         UserAccount account = users.findByEmailIgnoreCase(request.email().trim())
             .orElseThrow(() -> new java.util.NoSuchElementException("No login account exists for that email."));
+        if (employees.existsByUserAccount_Id(account.getId()))
+            throw new IllegalArgumentException("This login account is already linked to another employee.");
         employee.linkAccount(account);
         return EmployeeResponse.from(employees.save(employee));
     }
