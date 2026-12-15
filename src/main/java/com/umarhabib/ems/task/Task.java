@@ -10,8 +10,8 @@ import java.util.UUID;
 @Table(name="tasks")
 public class Task {
     @Id private UUID id;
-    @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="project_id",nullable=false) private Project project;
-    @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="assignee_id") private Employee assignee;
+    @ManyToOne(fetch=FetchType.EAGER,optional=false) @JoinColumn(name="project_id",nullable=false) private Project project;
+    @ManyToOne(fetch=FetchType.EAGER) @JoinColumn(name="assignee_id") private Employee assignee;
     @Column(nullable=false,length=180) private String title;
     @Column(length=2000) private String description;
     @Enumerated(EnumType.STRING) @Column(nullable=false,length=20) private TaskStatus status;
