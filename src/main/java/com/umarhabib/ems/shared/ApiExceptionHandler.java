@@ -2,6 +2,7 @@ package com.umarhabib.ems.shared;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
@@ -16,6 +17,10 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Map<String, Object>> badRequest(IllegalArgumentException ex) {
         return response(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+    @ExceptionHandler(BadCredentialsException.class)
+    ResponseEntity<Map<String, Object>> unauthorized(BadCredentialsException ex) {
+        return response(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
     }
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Map<String, Object>> conflict(DataIntegrityViolationException ex) {
