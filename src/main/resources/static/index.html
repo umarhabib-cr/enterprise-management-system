@@ -32,7 +32,7 @@
       <a class="brand" href="/" aria-label="Northstar home"><span class="brand-mark small">N</span><span>northstar<small>PEOPLE & OPERATIONS</small></span></a>
       <p class="nav-caption">WORKSPACE</p>
       <nav>
-        <a class="nav-link active" href="#overview"><span>▦</span> Overview</a>
+        <a class="nav-link active" href="#overview" data-view="overview"><span>▦</span> Overview</a>
         <a class="nav-link" href="#employees" data-view="employees"><span>♙</span> Employees</a>
         <a class="nav-link" href="#departments" data-view="departments"><span>▤</span> Departments</a>
         <a class="nav-link" href="#projects" data-view="projects"><span>◇</span> Projects</a>
@@ -61,10 +61,10 @@
         </div>
       </section>
       <section id="employees" class="page-section employee-section">
-        <div class="section-heading"><div><h2>Employee directory</h2><p class="muted">Search and review employee records.</p></div></div>
+        <div class="section-heading"><div><h2>Employee directory</h2><p class="muted">Create, update and deactivate employee records.</p></div><button class="primary-action" data-create="employee">＋ Add employee</button></div>
         <div class="panel table-panel">
           <div class="table-toolbar"><input id="employee-search" type="search" placeholder="Search by name or email…" aria-label="Search employees"><select id="status-filter" aria-label="Filter by employee status"><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="INACTIVE">Inactive</option></select></div>
-          <div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>ROLE</th><th>DEPARTMENT</th><th>STATUS</th><th>HIRE DATE</th></tr></thead><tbody id="employee-rows"><tr><td colspan="5" class="empty-cell">Sign in to load employee records.</td></tr></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>ROLE</th><th>DEPARTMENT</th><th>STATUS</th><th>HIRE DATE</th><th>ACTIONS</th></tr></thead><tbody id="employee-rows"><tr><td colspan="6" class="empty-cell">Sign in to load employee records.</td></tr></tbody></table></div>
           <div class="table-footer"><span id="employee-count">—</span><div><button id="previous-page" class="page-button" disabled>←</button><span id="page-label">Page 1</span><button id="next-page" class="page-button" disabled>→</button></div></div>
         </div>
       </section>
