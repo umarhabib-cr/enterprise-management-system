@@ -13,6 +13,8 @@ jobs:
   build:
     name: Java build and tests
     runs-on: ubuntu-latest
+    env:
+      DOCKER_API_VERSION: "1.40"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
