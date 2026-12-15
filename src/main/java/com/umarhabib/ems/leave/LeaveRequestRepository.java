@@ -7,6 +7,7 @@ import java.util.*;
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest,UUID>{
     List<LeaveRequest> findByEmployeeId(UUID employeeId);
     List<LeaveRequest> findByStatus(LeaveStatus status);
+    List<LeaveRequest> findByStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateAsc(LocalDate end,LocalDate start);
     long countByStatus(LeaveStatus status);
     boolean existsByEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
         UUID employeeId, Collection<LeaveStatus> statuses, LocalDate requestedEnd, LocalDate requestedStart);
