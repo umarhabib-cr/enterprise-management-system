@@ -52,7 +52,7 @@ Log in again after changing a role so the returned token reflects the new role. 
 | GET/POST | /api/v1/departments | List/create departments |
 | GET/PUT/DELETE | /api/v1/departments/{id} | Read/update/delete department |
 | GET/POST | /api/v1/employees | Search/list/create employees |
-| GET/PUT/DELETE | /api/v1/employees/{id} | Read/update/delete employee |
+| GET/PUT/DELETE | /api/v1/employees/{id} | Read/update/deactivate employee |
 | GET/POST | /api/v1/projects | List/create projects |
 | GET/PUT/DELETE | /api/v1/projects/{id} | Read/update/delete project |
 | GET/POST | /api/v1/tasks | List/create tasks |
