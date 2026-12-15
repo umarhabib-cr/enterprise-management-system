@@ -1,47 +1,38 @@
 const API = "/api/v1";
-const state = { token: sessionStorage.getItem("ems_token"), page: 0, size: 8, search: "", status: "" };
+const state = { token: sessionStorage.getItem("ems_token"), page: 0, size: 8, search: "", status: "", records: { departments: [], projects: [], employees: [] }, modalType: null, editingId: null };
 const $ = (id) => document.getElementById(id);
 const loginScreen = $("login-screen");
 const appShell = $("app-shell");
+const labels = { PLANNED:"Planned", ACTIVE:"Active", ON_HOLD:"On hold", COMPLETED:"Completed", CANCELLED:"Cancelled", TODO:"To do", IN_PROGRESS:"In progress", BLOCKED:"Blocked", IN_REVIEW:"In review", DONE:"Done", LOW:"Low", MEDIUM:"Medium", HIGH:"High", CRITICAL:"Critical", ON_LEAVE:"On leave", INACTIVE:"Inactive" };
 
 function setAuthenticated(user) {
-  loginScreen.hidden = true;
-  appShell.hidden = false;
+  loginScreen.hidden = true; appShell.hidden = false;
   $("user-email").textContent = user.email || "User";
   $("user-role").textContent = (user.role || "USER").replaceAll("_", " ");
 }
 function showLogin() {
-  state.token = null;
-  sessionStorage.removeItem("ems_token");
-  appShell.hidden = true;
-  loginScreen.hidden = false;
+  state.token = null; sessionStorage.removeItem("ems_token");
+  appShell.hidden = true; loginScreen.hidden = false;
 }
 async function api(path, options = {}) {
-  const response = await fetch(API + path, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...(state.token ? { Authorization: "Bearer " + state.token } : {}), ...(options.headers || {}) }
-  });
+  const response = await fetch(API + path, { ...options, headers: { "Content-Type":"application/json", ...(state.token ? { Authorization:"Bearer " + state.token } : {}), ...(options.headers || {}) } });
   if (response.status === 401) { showLogin(); throw new Error("Your session has expired. Please sign in again."); }
-  if (response.status === 403) throw new Error("Your account does not have permission to view this information. Sign in with an ADMIN or HR_MANAGER account.");
+  if (response.status === 403) throw new Error("Your account does not have permission. Use an ADMIN or HR_MANAGER account.");
   if (!response.ok) {
     let message = "Request failed (" + response.status + ").";
-    try { const body = await response.json(); if (body.message) message = body.message; } catch {}
+    try { const body = await response.json(); if (body.message) message = body.message; else if (body.detail) message = body.detail; } catch {}
     throw new Error(message);
   }
   if (response.status === 204) return null;
   return response.json();
 }
 $("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  $("login-error").textContent = "";
-  const button = event.currentTarget.querySelector("button");
-  button.disabled = true; button.textContent = "Signing in…";
+  event.preventDefault(); $("login-error").textContent = "";
+  const button = event.currentTarget.querySelector("button"); button.disabled = true; button.textContent = "Signing in…";
   try {
-    const result = await api("/auth/login", { method: "POST", body: JSON.stringify({ email: $("email").value.trim(), password: $("password").value }) });
-    state.token = result.accessToken;
-    sessionStorage.setItem("ems_token", state.token);
-    setAuthenticated(result);
-    await loadDashboard();
+    const result = await api("/auth/login", { method:"POST", body:JSON.stringify({ email:$("email").value.trim(), password:$("password").value }) });
+    state.token = result.accessToken; sessionStorage.setItem("ems_token", state.token);
+    setAuthenticated(result); await loadDashboard();
   } catch (error) { $("login-error").textContent = error.message; }
   finally { button.disabled = false; button.innerHTML = 'Sign in <span aria-hidden="true">→</span>'; }
 });
@@ -52,66 +43,167 @@ $("next-page").addEventListener("click", () => { state.page++; loadEmployees(); 
 let searchTimer;
 $("employee-search").addEventListener("input", (event) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { state.search = event.target.value.trim(); state.page = 0; loadEmployees(); }, 250); });
 $("status-filter").addEventListener("change", (event) => { state.status = event.target.value; state.page = 0; loadEmployees(); });
+document.querySelectorAll("[data-view]").forEach(link => link.addEventListener("click", () => showView(link.dataset.view)));
+document.addEventListener("click", async (event) => {
+  const create = event.target.closest("[data-create]");
+  const edit = event.target.closest("[data-edit]");
+  const remove = event.target.closest("[data-delete]");
+  if (create) openRecordForm(create.dataset.create);
+  if (edit) {
+    const type = edit.dataset.edit, id = edit.dataset.id;
+    const source = type === "employee" ? state.currentEmployees : type === "department" ? state.records.departments : type === "project" ? state.records.projects : state.currentTasks;
+    const record = source.find(item => item.id === id);
+    if (record) openRecordForm(type, record);
+  }
+  if (remove) await deleteRecord(remove.dataset.delete, remove.dataset.id);
+});
+$("modal-close").addEventListener("click", closeModal);
+$("modal-cancel").addEventListener("click", closeModal);
+$("record-modal").addEventListener("click", event => { if (event.target === $("record-modal")) closeModal(); });
+$("record-form").addEventListener("submit", saveRecord);
 
+function showView(view) {
+  document.querySelectorAll(".page-section").forEach(section => { section.hidden = section.id !== view; });
+  document.querySelectorAll("[data-view]").forEach(link => link.classList.toggle("active", link.dataset.view === view));
+  if (view === "employees") loadEmployees();
+  if (view === "departments") loadDepartments();
+  if (view === "projects") loadProjects();
+  if (view === "tasks") loadTasks();
+}
 function setText(id, value) { $(id).textContent = value ?? "0"; }
 function renderWorkforce(data) {
-  const entries = [["Active", data.activeEmployees, "active"], ["On leave", data.employeesOnLeave, "leave"], ["Inactive", data.inactiveEmployees, "inactive"]];
-  const max = Math.max(1, ...entries.map((entry) => Number(entry[1] || 0)));
-  $("workforce-chart").innerHTML = entries.map(([label, value, key]) => `<div class="bar-row"><span>${label}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((Number(value || 0) / max) * 100)}%"></div></div><span class="bar-value">${value ?? 0}</span></div>`).join("");
+  const entries = [["Active",data.activeEmployees],["On leave",data.employeesOnLeave],["Inactive",data.inactiveEmployees]];
+  const max = Math.max(1,...entries.map(item => Number(item[1] || 0)));
+  $("workforce-chart").innerHTML = entries.map(([name,value]) => `<div class="bar-row"><span>${name}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(Number(value || 0)/max*100)}%"></div></div><span class="bar-value">${value ?? 0}</span></div>`).join("");
 }
-function renderTasks(tasks = {}) {
-  const labels = { TODO: "To do", IN_PROGRESS: "In progress", IN_REVIEW: "In review", DONE: "Completed", BLOCKED: "Blocked" };
+function renderTasksSummary(tasks = {}) {
   const entries = Object.entries(tasks);
-  $("task-summary").innerHTML = entries.length ? entries.map(([key, value]) => `<div class="task-item"><strong>${value}</strong><span>${labels[key] || key.replaceAll("_", " ")}</span></div>`).join("") : '<p class="muted">No task records yet.</p>';
+  $("task-summary").innerHTML = entries.length ? entries.map(([key,value]) => `<div class="task-item"><strong>${value}</strong><span>${labels[key] || key}</span></div>`).join("") : '<p class="muted">No task records yet.</p>';
 }
 async function loadDashboard() {
   if (!state.token) return;
-  $("load-error").hidden = true;
-  $("refresh-button").disabled = true;
+  $("load-error").hidden = true; $("refresh-button").disabled = true;
   try {
-    const [summary] = await Promise.all([api("/reports/dashboard")]);
-    setText("total-employees", summary.totalEmployees);
-    setText("active-employees", summary.activeEmployees);
-    setText("active-projects", summary.activeProjects);
-    setText("pending-leave", summary.pendingLeaveRequests);
-    renderWorkforce(summary);
-    renderTasks(summary.tasksByStatus);
-    await loadEmployees();
-  } catch (error) {
-    $("load-error").textContent = error.message;
-    $("load-error").hidden = false;
-  } finally { $("refresh-button").disabled = false; }
+    const summary = await api("/reports/dashboard");
+    setText("total-employees",summary.totalEmployees); setText("active-employees",summary.activeEmployees);
+    setText("active-projects",summary.activeProjects); setText("pending-leave",summary.pendingLeaveRequests);
+    renderWorkforce(summary); renderTasksSummary(summary.tasksByStatus);
+    await Promise.all([loadEmployees(),loadDepartments(),loadProjects(),loadTasks()]);
+  } catch (error) { $("load-error").textContent = error.message; $("load-error").hidden = false; }
+  finally { $("refresh-button").disabled = false; }
 }
 async function loadEmployees() {
   if (!state.token) return;
-  const params = new URLSearchParams({ page: String(state.page), size: String(state.size) });
-  if (state.search) params.set("search", state.search);
-  if (state.status) params.set("status", state.status);
+  const params = new URLSearchParams({page:String(state.page),size:String(state.size)});
+  if (state.search) params.set("search",state.search); if (state.status) params.set("status",state.status);
   try {
-    const result = await api("/employees?" + params.toString());
-    const rows = result.content || [];
-    $("employee-rows").innerHTML = rows.length ? rows.map((employee) => {
-      const fullName = [employee.firstName, employee.lastName].filter(Boolean).join(" ");
-      const status = (employee.status || "UNKNOWN").toLowerCase().replaceAll("_", " ");
-      const statusClass = employee.status === "ON_LEAVE" ? "on-leave" : employee.status === "INACTIVE" ? "inactive" : "";
-      return `<tr><td>${escapeHtml(fullName)}<br><span style="font-size:10px;color:#8292a8;font-weight:400">${escapeHtml(employee.email)}</span></td><td>${escapeHtml(employee.jobTitle || "—")}</td><td>${escapeHtml(employee.departmentName || "Unassigned")}</td><td><span class="status-pill ${statusClass}">${escapeHtml(status)}</span></td><td>${escapeHtml(employee.hireDate || "—")}</td></tr>`;
-    }).join("") : '<tr><td colspan="5" class="empty-cell">No employee records match your search.</td></tr>';
+    const result = await api("/employees?" + params.toString()); const rows = result.content || []; state.currentEmployees = rows;
+    $("employee-rows").innerHTML = rows.length ? rows.map(employee => {
+      const fullName = [employee.firstName,employee.lastName].filter(Boolean).join(" ");
+      const status = labels[employee.status] || employee.status || "Unknown";
+      const css = employee.status === "ON_LEAVE" ? "on-leave" : employee.status === "INACTIVE" ? "inactive" : "";
+      return `<tr><td>${escapeHtml(fullName)}<br><span class="sub-cell">${escapeHtml(employee.email)}</span></td><td>${escapeHtml(employee.jobTitle || "—")}</td><td>${escapeHtml(employee.departmentName || "Unassigned")}</td><td><span class="status-pill ${css}">${escapeHtml(status)}</span></td><td>${escapeHtml(employee.hireDate || "—")}</td><td><div class="row-actions"><button class="table-action" data-edit="employee" data-id="${employee.id}">Edit</button>${employee.status === "INACTIVE" ? "" : `<button class="table-action danger" data-delete="employee" data-id="${employee.id}">Deactivate</button>`}</div></td></tr>`;
+    }).join("") : '<tr><td colspan="6" class="empty-cell">No employee records match your search.</td></tr>';
     $("employee-count").textContent = result.totalElements + " employee record(s)";
-    $("page-label").textContent = "Page " + (result.page + 1) + " of " + Math.max(1, result.totalPages);
-    $("previous-page").disabled = result.page <= 0;
-    $("next-page").disabled = result.page + 1 >= result.totalPages;
-  } catch (error) {
-    $("employee-rows").innerHTML = '<tr><td colspan="5" class="empty-cell">' + escapeHtml(error.message) + "</td></tr>";
-  }
+    $("page-label").textContent = "Page " + (result.page + 1) + " of " + Math.max(1,result.totalPages);
+    $("previous-page").disabled = result.page <= 0; $("next-page").disabled = result.page + 1 >= result.totalPages;
+  } catch (error) { $("employee-rows").innerHTML = `<tr><td colspan="6" class="empty-cell">${escapeHtml(error.message)}</td></tr>`; }
 }
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+async function loadDepartments() {
+  try {
+    state.records.departments = await api("/departments");
+    $("department-rows").innerHTML = state.records.departments.length ? state.records.departments.map(d => `<tr><td>${escapeHtml(d.name)}</td><td>${escapeHtml(d.description || "—")}</td><td>${formatDate(d.createdAt)}</td><td><div class="row-actions"><button class="table-action" data-edit="department" data-id="${d.id}">Edit</button><button class="table-action danger" data-delete="department" data-id="${d.id}">Delete</button></div></td></tr>`).join("") : '<tr><td colspan="4" class="empty-cell">No departments created yet.</td></tr>';
+  } catch (error) { $("department-rows").innerHTML = `<tr><td colspan="4" class="empty-cell">${escapeHtml(error.message)}</td></tr>`; }
+}
+async function loadProjects() {
+  try {
+    state.records.projects = await api("/projects");
+    $("project-rows").innerHTML = state.records.projects.length ? state.records.projects.map(p => `<tr><td>${escapeHtml(p.name)}<br><span class="sub-cell">${escapeHtml(p.description || "")}</span></td><td><span class="status-pill">${escapeHtml(labels[p.status] || p.status)}</span></td><td>${escapeHtml(p.startDate || "—")}</td><td>${escapeHtml(p.dueDate || "—")}</td><td><div class="row-actions"><button class="table-action" data-edit="project" data-id="${p.id}">Edit</button><button class="table-action danger" data-delete="project" data-id="${p.id}">Delete</button></div></td></tr>`).join("") : '<tr><td colspan="5" class="empty-cell">No projects created yet.</td></tr>';
+  } catch (error) { $("project-rows").innerHTML = `<tr><td colspan="5" class="empty-cell">${escapeHtml(error.message)}</td></tr>`; }
+}
+async function loadTasks() {
+  try {
+    state.currentTasks = await api("/tasks");
+    $("task-rows").innerHTML = state.currentTasks.length ? state.currentTasks.map(t => `<tr><td>${escapeHtml(t.title)}</td><td>${escapeHtml(t.projectName)}</td><td>${escapeHtml(t.assigneeName || "Unassigned")}</td><td>${escapeHtml(labels[t.priority] || t.priority)}</td><td><span class="status-pill">${escapeHtml(labels[t.status] || t.status)}</span></td><td>${escapeHtml(t.dueDate || "—")}</td><td><div class="row-actions"><button class="table-action" data-edit="task" data-id="${t.id}">Edit</button><button class="table-action danger" data-delete="task" data-id="${t.id}">Delete</button></div></td></tr>`).join("") : '<tr><td colspan="7" class="empty-cell">No tasks created yet.</td></tr>';
+  } catch (error) { $("task-rows").innerHTML = `<tr><td colspan="7" class="empty-cell">${escapeHtml(error.message)}</td></tr>`; }
+}
+function formatDate(value) { return value ? new Date(value).toLocaleDateString() : "—"; }
+function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g,char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char])); }
+
+const enumOptions = values => values.map(value => ({value,label:labels[value] || value}));
+async function openRecordForm(type, record = null) {
+  state.modalType = type; state.editingId = record?.id || null;
+  if (type === "employee" || type === "task") {
+    try {
+      if (!state.records.departments.length) state.records.departments = await api("/departments");
+      if (!state.records.projects.length) state.records.projects = await api("/projects");
+      if (!state.currentEmployees?.length) { const page = await api("/employees?page=0&size=100"); state.currentEmployees = page.content || []; }
+    } catch (error) { alert(error.message); return; }
+  }
+  const specs = {
+    employee: [
+      field("firstName","First name","text",true),field("lastName","Last name","text",true),field("email","Work email","email",true),
+      field("jobTitle","Job title","text",true),field("hireDate","Hire date","date",true),
+      field("departmentId","Department","select",false, state.records.departments.map(d=>({value:d.id,label:d.name}))),
+      field("status","Status","select",false,enumOptions(["ACTIVE","ON_LEAVE","INACTIVE"]))
+    ],
+    department:[field("name","Department name","text",true),field("description","Description","textarea",false)],
+    project:[field("name","Project name","text",true),field("description","Description","textarea",false),
+      field("startDate","Start date","date",false),field("dueDate","Due date","date",false),
+      field("status","Status","select",false,enumOptions(["PLANNED","ACTIVE","ON_HOLD","COMPLETED","CANCELLED"]))],
+    task:[field("projectId","Project","select",true,state.records.projects.map(p=>({value:p.id,label:p.name}))),
+      field("assigneeId","Assignee","select",false,state.currentEmployees.filter(e=>e.status!=="INACTIVE").map(e=>({value:e.id,label:e.firstName+" "+e.lastName}))),
+      field("title","Task title","text",true),field("description","Description","textarea",false),
+      field("status","Status","select",false,enumOptions(["TODO","IN_PROGRESS","BLOCKED","IN_REVIEW","DONE"])),
+      field("priority","Priority","select",false,enumOptions(["LOW","MEDIUM","HIGH","CRITICAL"])),field("dueDate","Due date","date",false)]
+  };
+  const title = (record ? "Edit " : "Create ") + type;
+  $("modal-title").textContent = title.charAt(0).toUpperCase()+title.slice(1);
+  $("modal-error").textContent = "";
+  $("modal-fields").innerHTML = specs[type].map(item => renderField(item,record?.[item.name])).join("");
+  $("record-modal").hidden = false;
+  document.body.classList.add("modal-open");
+  $("modal-fields").querySelector("input,select,textarea")?.focus();
+}
+function field(name,label,type,required=false,options=[]) { return {name,label,type,required,options}; }
+function renderField(item,value) {
+  const val = value ?? "";
+  if (item.type === "select") return `<label class="form-field"><span>${item.label}${item.required?" *":""}</span><select name="${item.name}" ${item.required?"required":""}><option value="">Select…</option>${item.options.map(o=>`<option value="${escapeHtml(o.value)}" ${String(o.value)===String(val)?"selected":""}>${escapeHtml(o.label)}</option>`).join("")}</select></label>`;
+  if (item.type === "textarea") return `<label class="form-field full-field"><span>${item.label}</span><textarea name="${item.name}" rows="3" maxlength="2000">${escapeHtml(val)}</textarea></label>`;
+  return `<label class="form-field"><span>${item.label}${item.required?" *":""}</span><input name="${item.name}" type="${item.type}" value="${escapeHtml(val)}" ${item.required?"required":""} ${item.type==="email"?"maxlength=\"255\"":""}></label>`;
+}
+function closeModal() { $("record-modal").hidden = true; $("record-form").reset(); state.modalType = null; state.editingId = null; document.body.classList.remove("modal-open"); }
+async function saveRecord(event) {
+  event.preventDefault(); $("modal-error").textContent = "";
+  const form = new FormData(event.currentTarget); const body = {};
+  for (const [key,value] of form.entries()) body[key] = value === "" ? null : value;
+  if (state.modalType === "employee" && body.departmentId) body.departmentId = body.departmentId;
+  const type = state.modalType, id = state.editingId;
+  const config = { employee:{path:"/employees",plural:"employees"},department:{path:"/departments",plural:"departments"},project:{path:"/projects",plural:"projects"},task:{path:"/tasks",plural:"tasks"} }[type];
+  const button = event.currentTarget.querySelector('[type="submit"]'); button.disabled = true; button.textContent = "Saving…";
+  try {
+    await api(config.path + (id ? "/" + id : ""), {method:id?"PUT":"POST",body:JSON.stringify(body)});
+    closeModal();
+    await Promise.all([loadDashboard(),loadDepartments(),loadProjects(),loadTasks()]);
+    showView(type === "employee" ? "employees" : config.plural);
+  } catch (error) { $("modal-error").textContent = error.message; }
+  finally { button.disabled = false; button.textContent = "Save record"; }
+}
+async function deleteRecord(type,id) {
+  const messages = {employee:"Deactivate this employee? Their record will be retained.",department:"Delete this department? This may be blocked if employees are assigned to it.",project:"Delete this project? This may be blocked if it has tasks.",task:"Delete this task?"};
+  if (!confirm(messages[type] || "Delete this record?")) return;
+  const path = {employee:"/employees/",department:"/departments/",project:"/projects/",task:"/tasks/"}[type];
+  try {
+    await api(path + id,{method:"DELETE"});
+    await Promise.all([loadDashboard(),loadDepartments(),loadProjects(),loadTasks()]);
+    showView(type === "employee" ? "employees" : type === "department" ? "departments" : type === "project" ? "projects" : "tasks");
+  } catch (error) { alert(error.message); }
 }
 async function start() {
   if (!state.token) return;
   try {
-    const payload = JSON.parse(atob(state.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    setAuthenticated({ email: payload.sub, role: payload.role || "USER" });
+    const payload = JSON.parse(atob(state.token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+    setAuthenticated({email:payload.sub,role:payload.role || "USER"});
     await loadDashboard();
   } catch { showLogin(); }
 }
