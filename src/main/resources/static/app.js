@@ -76,7 +76,7 @@ document.addEventListener("click", async (event) => {
   if (clockOut) await clockOutAttendance(clockOut.dataset.clockOut);
   const review = event.target.closest("[data-review-leave]");
   if (review) await reviewLeaveRequest(review.dataset.reviewLeave, review.dataset.decision);
-  const selfClockOut = event.target.closest("[data-self-clock-out]");
+  const linkAccount = event.target.closest("[data-link-account]");\n  if (linkAccount) await linkEmployeeAccount(linkAccount.dataset.linkAccount);\n  const selfClockOut = event.target.closest("[data-self-clock-out]");
   if (selfClockOut) await clockOutForCurrentEmployee(selfClockOut.dataset.selfClockOut);
 });
 $("modal-close").addEventListener("click", closeModal);
@@ -129,14 +129,26 @@ async function loadEmployees() {
       const fullName = [employee.firstName,employee.lastName].filter(Boolean).join(" ");
       const status = labels[employee.status] || employee.status || "Unknown";
       const css = employee.status === "ON_LEAVE" ? "on-leave" : employee.status === "INACTIVE" ? "inactive" : "";
-      return `<tr><td>${escapeHtml(fullName)}<br><span class="sub-cell">${escapeHtml(employee.email)}</span></td><td>${escapeHtml(employee.jobTitle || "—")}</td><td>${escapeHtml(employee.departmentName || "Unassigned")}</td><td><span class="status-pill ${css}">${escapeHtml(status)}</span></td><td>${escapeHtml(employee.hireDate || "—")}</td><td><div class="row-actions"><button class="table-action" data-edit="employee" data-id="${employee.id}">Edit</button>${employee.status === "INACTIVE" ? "" : `<button class="table-action danger" data-delete="employee" data-id="${employee.id}">Deactivate</button>`}</div></td></tr>`;
+      return `<tr><td>${escapeHtml(fullName)}<br><span class="sub-cell">${escapeHtml(employee.email)}</span></td><td>${escapeHtml(employee.jobTitle || "—")}</td><td>${escapeHtml(employee.departmentName || "Unassigned")}</td><td><span class="status-pill ${css}">${escapeHtml(status)}</span></td><td>${escapeHtml(employee.hireDate || "—")}</td><td><div class="row-actions"><button class="table-action" data-edit="employee" data-id="${employee.id}">Edit</button>${employee.accountLinked ? `<span class="sub-cell">Login linked</span>` : `<button class="table-action" data-link-account="${employee.id}">Link login</button>`}${employee.status === "INACTIVE" ? "" : `<button class="table-action danger" data-delete="employee" data-id="${employee.id}">Deactivate</button>`}</div></td></tr>`;
     }).join("") : '<tr><td colspan="6" class="empty-cell">No employee records match your search.</td></tr>';
     $("employee-count").textContent = result.totalElements + " employee record(s)";
     $("page-label").textContent = "Page " + (result.page + 1) + " of " + Math.max(1,result.totalPages);
     $("previous-page").disabled = result.page <= 0; $("next-page").disabled = result.page + 1 >= result.totalPages;
   } catch (error) { $("employee-rows").innerHTML = `<tr><td colspan="6" class="empty-cell">${escapeHtml(error.message)}</td></tr>`; }
 }
-async function loadDepartments() {
+
+async function linkEmployeeAccount(id) {
+  const email = window.prompt("Enter the login account email. It must exactly match this employee record's email address:");
+  if (!email || !email.trim()) return;
+  try {
+    await api("/employees/" + encodeURIComponent(id) + "/link-account", {
+      method:"POST", body:JSON.stringify({email:email.trim()})
+    });
+    await loadEmployees();
+    alert("Login account linked successfully.");
+  } catch (error) { alert(error.message); }
+}
+\nasync function loadDepartments() {
   try {
     state.records.departments = await api("/departments");
     $("department-rows").innerHTML = state.records.departments.length ? state.records.departments.map(d => `<tr><td>${escapeHtml(d.name)}</td><td>${escapeHtml(d.description || "—")}</td><td>${formatDate(d.createdAt)}</td><td><div class="row-actions"><button class="table-action" data-edit="department" data-id="${d.id}">Edit</button><button class="table-action danger" data-delete="department" data-id="${d.id}">Delete</button></div></td></tr>`).join("") : '<tr><td colspan="4" class="empty-cell">No departments created yet.</td></tr>';
