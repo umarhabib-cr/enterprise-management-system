@@ -78,7 +78,11 @@ public class EmployeeController {
     }
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) { employees.delete(find(id)); }
+    public void delete(@PathVariable UUID id) {
+        Employee employee = find(id);
+        employee.deactivate();
+        employees.save(employee);
+    }
 
     private Employee find(UUID id) { return employees.findById(id).orElseThrow(() -> new java.util.NoSuchElementException("Employee not found.")); }
     private Department department(UUID id) {
