@@ -75,6 +75,6 @@ class ReportControllerTest {
     @Test void rejectsInvalidOrExcessiveDateRanges() {
         LocalDate from=LocalDate.of(2025,1,1);
         assertThrows(IllegalArgumentException.class,()->controller.attendanceReport(from,from.minusDays(1)));
-        assertThrows(IllegalArgumentException.class,()->controller.leaveReport(from,from.plusDays(367)));
+        assertThrows(IllegalArgumentException.class,()->controller.leaveReport(from,from.plusDays(366)));
     }
 }
