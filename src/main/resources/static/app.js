@@ -43,6 +43,9 @@ $("next-page").addEventListener("click", () => { state.page++; loadEmployees(); 
 let searchTimer;
 $("employee-search").addEventListener("input", (event) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { state.search = event.target.value.trim(); state.page = 0; loadEmployees(); }, 250); });
 $("status-filter").addEventListener("change", (event) => { state.status = event.target.value; state.page = 0; loadEmployees(); });
+$("attendance-date").addEventListener("change", loadAttendance);
+$("attendance-clear").addEventListener("click", () => { $("attendance-date").value = ""; loadAttendance(); });
+$("leave-status-filter").addEventListener("change", loadLeaveRequests);
 document.querySelectorAll("[data-view]").forEach(link => link.addEventListener("click", () => showView(link.dataset.view)));
 document.addEventListener("click", async (event) => {
   const create = event.target.closest("[data-create]");
@@ -56,6 +59,10 @@ document.addEventListener("click", async (event) => {
     if (record) openRecordForm(type, record);
   }
   if (remove) await deleteRecord(remove.dataset.delete, remove.dataset.id);
+  const clockOut = event.target.closest("[data-clock-out]");
+  if (clockOut) await clockOutAttendance(clockOut.dataset.clockOut);
+  const review = event.target.closest("[data-review-leave]");
+  if (review) await reviewLeaveRequest(review.dataset.reviewLeave, review.dataset.decision);
 });
 $("modal-close").addEventListener("click", closeModal);
 document.addEventListener("keydown", event => { if (event.key === "Escape" && !$("record-modal").hidden) closeModal(); });
@@ -70,6 +77,8 @@ function showView(view) {
   if (view === "departments") loadDepartments();
   if (view === "projects") loadProjects();
   if (view === "tasks") loadTasks();
+  if (view === "attendance") loadAttendance();
+  if (view === "leave") loadLeaveRequests();
 }
 function setText(id, value) { $(id).textContent = value ?? "0"; }
 function renderWorkforce(data) {
@@ -138,7 +147,7 @@ async function openRecordForm(type, record = null) {
     try {
       if (!state.records.departments.length) state.records.departments = await api("/departments");
       if (!state.records.projects.length) state.records.projects = await api("/projects");
-      if (type === "task") { const page = await api("/employees?page=0&size=100"); state.currentEmployees = page.content || []; }
+      if (["task","attendance","leave"].includes(type)) { const page = await api("/employees?page=0&size=100"); state.currentEmployees = page.content || []; }
     } catch (error) { alert(error.message); return; }
   }
   const specs = {
@@ -152,6 +161,8 @@ async function openRecordForm(type, record = null) {
     project:[field("name","Project name","text",true),field("description","Description","textarea",false),
       field("startDate","Start date","date",false),field("dueDate","Due date","date",false),
       field("status","Status","select",false,enumOptions(["PLANNED","ACTIVE","ON_HOLD","COMPLETED","CANCELLED"]))],
+    attendance:[field("employeeId","Employee","select",true,state.currentEmployees.filter(e=>e.status!=="INACTIVE").map(e=>({value:e.id,label:e.firstName+" "+e.lastName}))),field("workDate","Work date","date",false),field("note","Note","textarea",false)],
+    leave:[field("employeeId","Employee","select",true,state.currentEmployees.filter(e=>e.status!=="INACTIVE").map(e=>({value:e.id,label:e.firstName+" "+e.lastName}))),field("startDate","Start date","date",true),field("endDate","End date","date",true),field("reason","Reason","textarea",true)],
     task:[field("projectId","Project","select",true,state.records.projects.map(p=>({value:p.id,label:p.name}))),
       field("assigneeId","Assignee","select",false,state.currentEmployees.filter(e=>e.status!=="INACTIVE").map(e=>({value:e.id,label:e.firstName+" "+e.lastName}))),
       field("title","Task title","text",true),field("description","Description","textarea",false),
@@ -180,12 +191,12 @@ async function saveRecord(event) {
   for (const [key,value] of form.entries()) body[key] = value === "" ? null : value;
   if (state.modalType === "employee" && body.departmentId) body.departmentId = body.departmentId;
   const type = state.modalType, id = state.editingId;
-  const config = { employee:{path:"/employees",plural:"employees"},department:{path:"/departments",plural:"departments"},project:{path:"/projects",plural:"projects"},task:{path:"/tasks",plural:"tasks"} }[type];
+  const config = { employee:{path:"/employees",plural:"employees"},department:{path:"/departments",plural:"departments"},project:{path:"/projects",plural:"projects"},task:{path:"/tasks",plural:"tasks"},attendance:{path:"/attendance/clock-in",plural:"attendance"},leave:{path:"/leave-requests",plural:"leave"} }[type];
   const button = event.currentTarget.querySelector('[type="submit"]'); button.disabled = true; button.textContent = "Saving…";
   try {
     await api(config.path + (id ? "/" + id : ""), {method:id?"PUT":"POST",body:JSON.stringify(body)});
     closeModal();
-    await Promise.all([loadDashboard(),loadDepartments(),loadProjects(),loadTasks()]);
+    await Promise.all([loadDashboard(),loadDepartments(),loadProjects(),loadTasks(),loadAttendance(),loadLeaveRequests()]);
     showView(type === "employee" ? "employees" : config.plural);
   } catch (error) { $("modal-error").textContent = error.message; }
   finally { button.disabled = false; button.textContent = "Save record"; }
@@ -200,6 +211,32 @@ async function deleteRecord(type,id) {
     showView(type === "employee" ? "employees" : type === "department" ? "departments" : type === "project" ? "projects" : "tasks");
   } catch (error) { alert(error.message); }
 }
+async function loadAttendance() {
+  if (!state.token) return;
+  const date = $("attendance-date").value;
+  try {
+    const rows = await api("/attendance" + (date ? "?workDate=" + encodeURIComponent(date) : ""));
+    $("attendance-rows").innerHTML = rows.length ? rows.map(r => '<tr><td>' + escapeHtml(r.employeeName) + '</td><td>' + escapeHtml(r.workDate) + '</td><td>' + formatDateTime(r.clockIn) + '</td><td>' + formatDateTime(r.clockOut) + '</td><td>' + escapeHtml(r.note || "—") + '</td><td>' + (r.clockOut ? 'Completed' : '<button class="table-action" data-clock-out="' + r.id + '">Clock out</button>') + '</td></tr>').join("") : '<tr><td colspan="6" class="empty-cell">No attendance records found.</td></tr>';
+  } catch (error) { $("attendance-rows").innerHTML = '<tr><td colspan="6" class="empty-cell">' + escapeHtml(error.message) + '</td></tr>'; }
+}
+async function clockOutAttendance(id) {
+  if (!confirm("Record clock-out for this attendance entry now?")) return;
+  try { await api("/attendance/" + id + "/clock-out", {method:"POST"}); await loadAttendance(); } catch (error) { alert(error.message); }
+}
+async function loadLeaveRequests() {
+  if (!state.token) return;
+  const status = $("leave-status-filter").value;
+  try {
+    const rows = await api("/leave-requests" + (status ? "?status=" + encodeURIComponent(status) : ""));
+    $("leave-rows").innerHTML = rows.length ? rows.map(r => '<tr><td>' + escapeHtml(r.employeeName) + '</td><td>' + escapeHtml(r.startDate) + '<br><span class="sub-cell">to ' + escapeHtml(r.endDate) + '</span></td><td class="reason-cell">' + escapeHtml(r.reason) + '</td><td><span class="status-pill">' + escapeHtml(labels[r.status] || r.status) + '</span></td><td>' + escapeHtml(r.reviewer || "—") + '</td><td>' + (r.status === "PENDING" ? '<button class="table-action" data-review-leave="' + r.id + '" data-decision="APPROVED">Approve</button> <button class="table-action danger" data-review-leave="' + r.id + '" data-decision="REJECTED">Reject</button>' : 'Reviewed') + '</td></tr>').join("") : '<tr><td colspan="6" class="empty-cell">No leave requests found.</td></tr>';
+  } catch (error) { $("leave-rows").innerHTML = '<tr><td colspan="6" class="empty-cell">' + escapeHtml(error.message) + '</td></tr>'; }
+}
+async function reviewLeaveRequest(id, decision) {
+  const action = decision === "APPROVED" ? "approve" : "reject";
+  if (!confirm("Are you sure you want to " + action + " this leave request?")) return;
+  try { await api("/leave-requests/" + id + "/review", {method:"POST",body:JSON.stringify({decision})}); await Promise.all([loadLeaveRequests(),loadDashboard()]); } catch (error) { alert(error.message); }
+}
+function formatDateTime(value) { return value ? new Date(value).toLocaleString() : "—"; }
 async function start() {
   if (!state.token) return;
   try {
