@@ -94,7 +94,8 @@ function showView(view) {
   if (view === "tasks") loadTasks();
   if (view === "attendance") loadAttendance();
   if (view === "leave") loadLeaveRequests();
-  if (view === "reports") loadReports();\n  if (view === "employee-portal") loadEmployeePortal();
+  if (view === "reports") loadReports();
+  if (view === "employee-portal") loadEmployeePortal();
 }
 function setText(id, value) { $(id).textContent = value ?? "0"; }
 function renderWorkforce(data) {
