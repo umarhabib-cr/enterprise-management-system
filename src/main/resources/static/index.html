@@ -33,7 +33,10 @@
       <p class="nav-caption">WORKSPACE</p>
       <nav>
         <a class="nav-link active" href="#overview"><span>▦</span> Overview</a>
-        <a class="nav-link" href="#employees"><span>♙</span> Employees</a>
+        <a class="nav-link" href="#employees" data-view="employees"><span>♙</span> Employees</a>
+        <a class="nav-link" href="#departments" data-view="departments"><span>▤</span> Departments</a>
+        <a class="nav-link" href="#projects" data-view="projects"><span>◇</span> Projects</a>
+        <a class="nav-link" href="#tasks" data-view="tasks"><span>☷</span> Tasks</a>
         <a class="nav-link" href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><span>⌘</span> API Explorer</a>
       </nav>
       <div class="sidebar-bottom"><div class="secure-indicator"><i></i> Secure workspace</div><button id="logout-button" class="logout-button">↪ &nbsp; Sign out</button></div>
@@ -65,6 +68,25 @@
           <div class="table-footer"><span id="employee-count">—</span><div><button id="previous-page" class="page-button" disabled>←</button><span id="page-label">Page 1</span><button id="next-page" class="page-button" disabled>→</button></div></div>
         </div>
       </section>
+
+      <section id="departments" class="page-section data-section" hidden>
+        <div class="section-heading"><div><h2>Departments</h2><p class="muted">Organize your company structure and teams.</p></div><button class="primary-action" data-create="department">＋ Add department</button></div>
+        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>DEPARTMENT</th><th>DESCRIPTION</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody id="department-rows"><tr><td colspan="4" class="empty-cell">Loading departments…</td></tr></tbody></table></div></div>
+      </section>
+      <section id="projects" class="page-section data-section" hidden>
+        <div class="section-heading"><div><h2>Projects</h2><p class="muted">Plan and track delivery across your organization.</p></div><button class="primary-action" data-create="project">＋ New project</button></div>
+        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>PROJECT</th><th>STATUS</th><th>START DATE</th><th>DUE DATE</th><th>ACTIONS</th></tr></thead><tbody id="project-rows"><tr><td colspan="5" class="empty-cell">Loading projects…</td></tr></tbody></table></div></div>
+      </section>
+      <section id="tasks" class="page-section data-section" hidden>
+        <div class="section-heading"><div><h2>Tasks</h2><p class="muted">Assign work and manage delivery status.</p></div><button class="primary-action" data-create="task">＋ Create task</button></div>
+        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>TASK</th><th>PROJECT</th><th>ASSIGNEE</th><th>PRIORITY</th><th>STATUS</th><th>DUE DATE</th><th>ACTIONS</th></tr></thead><tbody id="task-rows"><tr><td colspan="7" class="empty-cell">Loading tasks…</td></tr></tbody></table></div></div>
+      </section>
+      <div id="record-modal" class="modal-backdrop" hidden>
+        <section class="record-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <div class="modal-heading"><div><p class="eyebrow">WORKSPACE / RECORDS</p><h2 id="modal-title">Create record</h2></div><button id="modal-close" class="icon-button" aria-label="Close dialog">×</button></div>
+          <form id="record-form"><div id="modal-fields" class="form-grid"></div><p id="modal-error" class="form-error" role="alert"></p><div class="modal-actions"><button type="button" id="modal-cancel" class="secondary-button">Cancel</button><button type="submit" class="primary-action">Save record</button></div></form>
+        </section>
+      </div>
       <footer>Northstar Enterprise Management <span>Java 21 · Spring Boot · PostgreSQL</span></footer>
     </main>
   </div>
