@@ -143,7 +143,7 @@ function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g,char 
 const enumOptions = values => values.map(value => ({value,label:labels[value] || value}));
 async function openRecordForm(type, record = null) {
   state.modalType = type; state.editingId = record?.id || null;
-  if (type === "employee" || type === "task") {
+  if (["employee","task","attendance","leave"].includes(type)) {
     try {
       if (!state.records.departments.length) state.records.departments = await api("/departments");
       if (!state.records.projects.length) state.records.projects = await api("/projects");
