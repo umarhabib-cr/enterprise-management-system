@@ -1,55 +1,76 @@
 # Enterprise Management System
 
-A Java-first enterprise management REST API built with Java 21 and Spring Boot 3. It brings together secure access, workforce administration, project delivery, attendance tracking and leave approvals.
+A Java-first enterprise management platform built with Java 21 and Spring Boot 3. It combines secure access, workforce administration, project delivery, attendance, leave approvals, reporting and employee self-service.
 
 ## Technology stack
-- Java 21; Spring Boot 3; Spring Web; Bean Validation
-- Spring Security; JWT bearer authentication; BCrypt; role-based authorization
-- PostgreSQL; Spring Data JPA; Hibernate; Flyway
-- OpenAPI 3; Swagger UI
-- Maven; JUnit 5; Mockito; Spring Boot Test
-- Docker; Docker Compose; GitHub Actions
+
+- Java 21, Spring Boot 3, Spring Web and Bean Validation
+- Spring Security, JWT bearer authentication, BCrypt and role-based authorization
+- PostgreSQL, Spring Data JPA, Hibernate and Flyway
+- OpenAPI 3 and Swagger UI
+- Maven, JUnit 5, Mockito, Spring Boot Test and Testcontainers
+- Docker, Docker Compose and GitHub Actions
+- Responsive HTML/CSS/JavaScript dashboard served by Spring Boot
 
 ## Implemented modules
-- Registration and login with signed JWTs
-- Department and employee management, including pagination and search
-- Project lifecycle management
-- Task assignment, priority and workflow status
-- Attendance clock-in and clock-out records
-- Leave requests with approval/rejection workflow
-- Management dashboard aggregates and department headcount reporting
-- Role protection for administrative APIs (ADMIN, HR_MANAGER)
-- Request validation, structured error responses and health checks
+
+- Registration and login with signed JWTs; new accounts receive the EMPLOYEE role
+- HR/admin employee, department, project and task management
+- Employee-to-login account linking controlled by HR/admin
+- Employee self-service profile, attendance clock-in/out and leave requests
+- HR/admin attendance oversight and leave approval/rejection
+- Dashboard aggregates, department headcount, attendance and leave reports
+- Date-range CSV exports, request validation, structured API errors and health checks
 
 ## Run locally with Docker
-Copy .env.example to .env, change the database password, and set a unique Base64-encoded JWT secret containing at least 32 bytes before encoding.
+
+Copy `.env.example` to `.env`, change the database password, and set a unique Base64-encoded JWT secret containing at least 32 bytes before encoding.
 
 ```bash
 docker compose up --build
 ```
 
-API base URL: http://localhost:8080/api/v1
-Health: http://localhost:8080/actuator/health
-Swagger UI: http://localhost:8080/swagger-ui.html
-OpenAPI JSON: http://localhost:8080/v3/api-docs
+- Dashboard: http://localhost:8080/
+- API base URL: http://localhost:8080/api/v1
+- Health: http://localhost:8080/actuator/health
+- Swagger UI: http://localhost:8080/swagger-ui.html
+- OpenAPI JSON: http://localhost:8080/v3/api-docs
 
-## Web dashboard
-The application includes a responsive browser-based admin dashboard served by the same Spring Boot application at `http://localhost:8080/`. It provides a sign-in screen, workforce and project summary cards, task status breakdown, employee directory search/filtering/pagination, and create/edit/deactivate workflows for employees. It also includes department management, project lifecycle management, task assignment/status/priority workflows, attendance record creation and clock-out, leave request creation with approval/rejection and status filtering, plus a reports workspace with department headcount, date-range attendance/leave summaries and CSV exports. The dashboard uses the existing JWT-protected REST APIs; access to management data requires an ADMIN or HR_MANAGER account. Static dashboard assets are served by Spring Boot and do not require a separate frontend server or external font/CDN dependency. The Reports workspace supports date-filtered attendance and leave summaries and client-side CSV exports for department headcount, daily attendance totals and leave status counts.
+## Dashboard
 
-Attendance and leave screens use the existing HR/admin-protected endpoints, including date/status filters and confirmation prompts before clock-out or leave decisions. The dashboard uses modal forms and the existing REST API validations. Employee deactivation preserves the employee record; department/project deletion may be rejected by the database when related records still depend on them.
+The same Spring Boot application serves the responsive browser dashboard; no separate frontend server or external font/CDN dependency is required.
 
-## Authentication
-Register an account using POST /api/v1/auth/register with email and password. Login at POST /api/v1/auth/login and send the returned token with protected requests using the Authorization: Bearer header.
+- ADMIN and HR_MANAGER accounts see the management workspace: employees, departments, projects, tasks, attendance, leave and reports.
+- EMPLOYEE accounts see a separate self-service workspace with their own profile, attendance history, clock-in/clock-out actions and leave request form.
+- The employee dashboard calls identity-scoped endpoints. It does not submit an employee ID, and the API resolves the employee record from the authenticated JWT subject.
+- Management data and actions remain restricted to ADMIN and HR_MANAGER roles.
 
-New registrations are assigned the EMPLOYEE role. Administrative API modules require ADMIN or HR_MANAGER. For a local development environment, promote a trusted account directly in PostgreSQL:
+## Authentication and account linking
+
+Register an account using `POST /api/v1/auth/register` with an email and password. Login at `POST /api/v1/auth/login` and send the returned token using the `Authorization: Bearer` header.
+
+New registrations are assigned EMPLOYEE. HR must create the corresponding employee record with the same email address. After the employee has registered, an ADMIN or HR_MANAGER can link the records:
+
+```http
+POST /api/v1/employees/{employeeId}/link-account
+Authorization: Bearer <HR_OR_ADMIN_TOKEN>
+Content-Type: application/json
+
+{"email":"employee@company.com"}
+```
+
+The link operation rejects missing accounts, mismatched email addresses and attempts to link an employee who is already linked. The database enforces a unique account link. Account linking is not available to employees or public registration.
+
+For local development only, promote a trusted account directly in PostgreSQL:
 
 ```sql
 UPDATE users SET role = 'ADMIN' WHERE email = 'admin@example.com';
 ```
 
-Log in again after changing a role so the returned token reflects the new role. Never expose database credentials or grant administrative roles through public registration.
+Log in again after changing a role so the new JWT contains the updated role. Never expose database credentials or grant administrative roles through public registration.
 
-## Main endpoints
+## Main API endpoints
+
 | Method | Endpoint | Purpose |
 |---|---|---|
 | POST | /api/v1/auth/register | Register account |
@@ -58,23 +79,45 @@ Log in again after changing a role so the returned token reflects the new role. 
 | GET/PUT/DELETE | /api/v1/departments/{id} | Read/update/delete department |
 | GET/POST | /api/v1/employees | Search/list/create employees |
 | GET/PUT/DELETE | /api/v1/employees/{id} | Read/update/deactivate employee |
+| POST | /api/v1/employees/{id}/link-account | HR/admin links a login account |
 | GET/POST | /api/v1/projects | List/create projects |
 | GET/PUT/DELETE | /api/v1/projects/{id} | Read/update/delete project |
 | GET/POST | /api/v1/tasks | List/create tasks |
 | GET/PUT/DELETE | /api/v1/tasks/{id} | Read/update/delete task |
-| POST | /api/v1/attendance/clock-in | Record clock-in |
-| POST | /api/v1/attendance/{id}/clock-out | Record clock-out |
-| GET | /api/v1/attendance | Query attendance |
-| GET/POST | /api/v1/leave-requests | List/create leave requests |
-| POST | /api/v1/leave-requests/{id}/review | Approve or reject leave |
+| GET | /api/v1/me/profile | Employee's own profile |
+| GET | /api/v1/me/attendance | Employee's own attendance |
+| POST | /api/v1/me/attendance/clock-in | Employee clocks in for current UTC date |
+| POST | /api/v1/me/attendance/{id}/clock-out | Employee clocks out own record |
+| GET/POST | /api/v1/me/leave-requests | Employee lists/submits own leave |
+| POST | /api/v1/attendance/clock-in | HR/admin records clock-in |
+| POST | /api/v1/attendance/{id}/clock-out | HR/admin records clock-out |
+| GET | /api/v1/attendance | HR/admin queries attendance |
+| GET/POST | /api/v1/leave-requests | HR/admin lists/creates leave requests |
+| POST | /api/v1/leave-requests/{id}/review | HR/admin approves or rejects leave |
 | GET | /api/v1/reports/dashboard | Workforce and operations summary |
-| GET | /api/v1/reports/headcount-by-department | Employee totals by department |\n| GET | /api/v1/reports/attendance?from=YYYY-MM-DD&to=YYYY-MM-DD | Attendance totals and daily breakdown (maximum 366 days) |\n| GET | /api/v1/reports/leave?from=YYYY-MM-DD&to=YYYY-MM-DD | Leave request counts by status for requests overlapping the date range (maximum 366 days) |
+| GET | /api/v1/reports/headcount-by-department | Employee totals by department |
+| GET | /api/v1/reports/attendance?from=YYYY-MM-DD&to=YYYY-MM-DD | Attendance totals and daily breakdown (maximum 366 days) |
+| GET | /api/v1/reports/leave?from=YYYY-MM-DD&to=YYYY-MM-DD | Leave counts by status for requests overlapping the range (maximum 366 days) |
 
 ## Verification
-Run the automated suite with `mvn --batch-mode verify`. Unit tests cover domain behavior, reporting and JWT handling. A Testcontainers integration test is configured to start PostgreSQL, apply Flyway migrations and verify role-based access. It requires a working Docker daemon and is skipped when Docker is unavailable; the current GitHub runner skipped this integration test because no Docker environment was detected.
 
-## Current scope and security notes
-Attendance and leave operations are currently HR/admin-managed; employee self-service identity linking is not yet implemented. Role provisioning is intentionally not exposed as a public API. The default Compose JWT secret is for local development only: replace it before sharing or deploying the service. Review environment secrets, database backups, HTTPS, rate limiting and operational policies before production use.
+Run the automated suite with:
+
+```bash
+mvn --batch-mode verify
+```
+
+The suite includes unit tests for domain behavior, JWT handling, reporting, account linking and employee self-service authorization/ownership. A Testcontainers integration test is configured to start PostgreSQL, apply Flyway migrations and verify role-based access. It requires a working Docker daemon and is skipped when Docker is unavailable. GitHub Actions also validates dashboard JavaScript syntax and builds the Docker image.
+
+## Security and production readiness
+
+- Role provisioning is intentionally not exposed as a public API.
+- Employee self-service endpoints resolve identity from the authenticated account; employee IDs supplied by clients are not accepted for self-service actions.
+- Employees can only clock out attendance records belonging to their own linked employee record.
+- Employee accounts must be explicitly linked by HR/admin; unlinked employee logins receive a clear access error.
+- Replace all development secrets before deployment. Configure HTTPS, rate limiting, database backups, monitoring and operational access policies.
+- Passing CI does not replace end-to-end testing against a running PostgreSQL instance, browser testing or a production security review.
 
 ## Project status
-Core backend modules are implemented and automated checks run through GitHub Actions. The project is still under active development; passing CI does not replace end-to-end testing against a running PostgreSQL instance or a production security review.
+
+The core management modules and employee self-service workflow are implemented. The next verification stage is to run the full CI pipeline against the latest commit and exercise the application end-to-end with PostgreSQL and browser sessions for each role.
