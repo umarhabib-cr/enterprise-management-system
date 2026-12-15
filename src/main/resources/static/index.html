@@ -39,6 +39,7 @@
         <a class="nav-link" href="#tasks" data-view="tasks"><span>☷</span> Tasks</a>
         <a class="nav-link" href="#attendance" data-view="attendance"><span>◷</span> Attendance</a>
         <a class="nav-link" href="#leave" data-view="leave"><span>▣</span> Leave</a>
+        <a class="nav-link" href="#reports" data-view="reports"><span>▥</span> Reports</a>
         <a class="nav-link" href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><span>⌘</span> API Explorer</a>
       </nav>
       <div class="sidebar-bottom"><div class="secure-indicator"><i></i> Secure workspace</div><button id="logout-button" class="logout-button">↪ &nbsp; Sign out</button></div>
@@ -91,6 +92,16 @@
       <section id="leave" class="page-section data-section" hidden>
         <div class="section-heading"><div><h2>Leave management</h2><p class="muted">Create requests and review pending employee leave.</p></div><button class="primary-action" data-create="leave">＋ New leave request</button></div>
         <div class="panel table-panel"><div class="table-toolbar"><select id="leave-status-filter" aria-label="Filter leave requests"><option value="">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option></select></div><div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>PERIOD</th><th>REASON</th><th>STATUS</th><th>REVIEWER</th><th>ACTIONS</th></tr></thead><tbody id="leave-rows"><tr><td colspan="6" class="empty-cell">Loading leave requests…</td></tr></tbody></table></div></div>
+      </section>
+      <section id="reports" class="page-section data-section" hidden>
+        <div class="section-heading"><div><h2>Reports & analytics</h2><p class="muted">Review workforce distribution, attendance and leave activity.</p></div><button id="run-reports" class="secondary-button">↻ &nbsp; Refresh reports</button></div>
+        <div class="panel table-panel report-filters"><div class="table-toolbar report-toolbar"><label class="filter-label">From <input id="report-from" type="date"></label><label class="filter-label">To <input id="report-to" type="date"></label></div></div>
+        <div class="report-grid">
+          <section class="panel"><div class="panel-heading"><div><h3>Headcount by department</h3><p class="muted">Employee distribution across teams</p></div><button id="export-headcount" class="table-action">Export CSV</button></div><div id="report-headcount" class="bar-list"><p class="muted">Load reports to view department totals.</p></div></section>
+          <section class="panel"><div class="panel-heading"><div><h3>Attendance summary</h3><p class="muted">Daily records in the selected period</p></div><button id="export-attendance" class="table-action">Export CSV</button></div><div id="attendance-report-totals" class="report-totals"></div><div class="table-wrap"><table><thead><tr><th>DATE</th><th>RECORDS</th><th>COMPLETED</th><th>OPEN</th></tr></thead><tbody id="attendance-report-rows"><tr><td colspan="4" class="empty-cell">No report loaded.</td></tr></tbody></table></div></section>
+          <section class="panel"><div class="panel-heading"><div><h3>Leave summary</h3><p class="muted">Requests overlapping the selected period</p></div><button id="export-leave" class="table-action">Export CSV</button></div><div id="leave-report-totals" class="report-totals"></div><div id="leave-report-status" class="bar-list"></div></section>
+        </div>
+        <p id="reports-error" class="notice" hidden></p>
       </section>
       <div id="record-modal" class="modal-backdrop" hidden>
         <section class="record-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
