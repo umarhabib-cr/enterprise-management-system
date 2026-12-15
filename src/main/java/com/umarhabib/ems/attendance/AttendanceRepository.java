@@ -9,5 +9,6 @@ public interface AttendanceRepository extends JpaRepository<AttendanceRecord,UUI
     Optional<AttendanceRecord> findByEmployeeIdAndWorkDate(UUID employeeId,LocalDate workDate);
     List<AttendanceRecord> findByEmployeeId(UUID employeeId);
     List<AttendanceRecord> findByWorkDate(LocalDate workDate);
+    List<AttendanceRecord> findByWorkDateBetweenOrderByWorkDateAsc(LocalDate from,LocalDate to);
     long countByWorkDate(LocalDate workDate);
 }
