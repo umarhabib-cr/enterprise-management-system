@@ -52,6 +52,8 @@ public class Employee {
     public LocalDate getHireDate() { return hireDate; }
     public Department getDepartment() { return department; }
     public Instant getCreatedAt() { return createdAt; }
+    public void deactivate() { this.status = EmployeeStatus.INACTIVE; }
+
     public void update(String firstName, String lastName, String email, String jobTitle,
                        LocalDate hireDate, Department department, EmployeeStatus status) {
         this.firstName = firstName;
