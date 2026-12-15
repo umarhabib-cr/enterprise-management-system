@@ -46,6 +46,12 @@ class PostgreSqlApplicationIntegrationTest {
             """, Integer.class);
         org.junit.jupiter.api.Assertions.assertEquals(7, tableCount);
 
+        Integer employeeUserLinkColumn = jdbcTemplate.queryForObject("""
+            select count(*) from information_schema.columns
+            where table_schema = 'public' and table_name = 'employees' and column_name = 'user_id'
+            """, Integer.class);
+        org.junit.jupiter.api.Assertions.assertEquals(1, employeeUserLinkColumn);
+
         String response = mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"integration@example.com\",\"password\":\"a-strong-password\"}"))
@@ -57,5 +63,7 @@ class PostgreSqlApplicationIntegrationTest {
         String token = json.get("accessToken").asText();
         mockMvc.perform(get("/api/v1/projects").header("Authorization", "Bearer " + token))
             .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/me/profile").header("Authorization", "Bearer " + token))
+            .andExpect(status().isNotFound());
     }
 }
