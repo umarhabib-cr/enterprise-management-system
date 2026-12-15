@@ -32,12 +32,12 @@ public class EmployeeController {
     public record AccountLinkRequest(@NotBlank @Email @Size(max=255) String email) {}
     public record EmployeeResponse(UUID id, String firstName, String lastName, String email,
         String jobTitle, EmployeeStatus status, LocalDate hireDate, UUID departmentId,
-        String departmentName, Instant createdAt) {
+        String departmentName, Instant createdAt, boolean accountLinked) {
         static EmployeeResponse from(Employee e) {
             Department d = e.getDepartment();
             return new EmployeeResponse(e.getId(), e.getFirstName(), e.getLastName(), e.getEmail(),
                 e.getJobTitle(), e.getStatus(), e.getHireDate(), d == null ? null : d.getId(),
-                d == null ? null : d.getName(), e.getCreatedAt());
+                d == null ? null : d.getName(), e.getCreatedAt(), e.getUserAccount() != null);
         }
     }
     public record PageResponse<T>(java.util.List<T> content, int page, int size, long totalElements, int totalPages) {}
