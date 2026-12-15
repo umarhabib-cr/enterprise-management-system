@@ -17,6 +17,7 @@ A Java-first enterprise management REST API built with Java 21 and Spring Boot 3
 - Task assignment, priority and workflow status
 - Attendance clock-in and clock-out records
 - Leave requests with approval/rejection workflow
+- Management dashboard aggregates and department headcount reporting
 - Role protection for administrative APIs (ADMIN, HR_MANAGER)
 - Request validation, structured error responses and health checks
 
@@ -61,6 +62,8 @@ Log in again after changing a role so the returned token reflects the new role. 
 | GET | /api/v1/attendance | Query attendance |
 | GET/POST | /api/v1/leave-requests | List/create leave requests |
 | POST | /api/v1/leave-requests/{id}/review | Approve or reject leave |
+| GET | /api/v1/reports/dashboard | Workforce and operations summary |
+| GET | /api/v1/reports/headcount-by-department | Employee totals by department |
 
 ## Current scope and security notes
 Attendance and leave operations are currently HR/admin-managed; employee self-service identity linking is not yet implemented. Role provisioning is intentionally not exposed as a public API. The default Compose JWT secret is for local development only: replace it before sharing or deploying the service. Review environment secrets, database backups, HTTPS, rate limiting and operational policies before production use.
