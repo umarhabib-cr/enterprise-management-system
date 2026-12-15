@@ -65,6 +65,9 @@ Log in again after changing a role so the returned token reflects the new role. 
 | GET | /api/v1/reports/dashboard | Workforce and operations summary |
 | GET | /api/v1/reports/headcount-by-department | Employee totals by department |
 
+## Verification
+Run the automated suite with `mvn --batch-mode verify`. Unit tests cover domain behavior and JWT handling; a Testcontainers integration test starts PostgreSQL, applies Flyway migrations, and verifies that an EMPLOYEE token cannot access HR/admin project APIs. Docker is required for that integration test; it is skipped when Docker is unavailable.
+
 ## Current scope and security notes
 Attendance and leave operations are currently HR/admin-managed; employee self-service identity linking is not yet implemented. Role provisioning is intentionally not exposed as a public API. The default Compose JWT secret is for local development only: replace it before sharing or deploying the service. Review environment secrets, database backups, HTTPS, rate limiting and operational policies before production use.
 
