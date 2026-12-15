@@ -58,6 +58,7 @@ document.addEventListener("click", async (event) => {
   if (remove) await deleteRecord(remove.dataset.delete, remove.dataset.id);
 });
 $("modal-close").addEventListener("click", closeModal);
+document.addEventListener("keydown", event => { if (event.key === "Escape" && !$("record-modal").hidden) closeModal(); });
 $("modal-cancel").addEventListener("click", closeModal);
 $("record-modal").addEventListener("click", event => { if (event.target === $("record-modal")) closeModal(); });
 $("record-form").addEventListener("submit", saveRecord);
@@ -137,7 +138,7 @@ async function openRecordForm(type, record = null) {
     try {
       if (!state.records.departments.length) state.records.departments = await api("/departments");
       if (!state.records.projects.length) state.records.projects = await api("/projects");
-      if (!state.currentEmployees?.length) { const page = await api("/employees?page=0&size=100"); state.currentEmployees = page.content || []; }
+      if (type === "task") { const page = await api("/employees?page=0&size=100"); state.currentEmployees = page.content || []; }
     } catch (error) { alert(error.message); return; }
   }
   const specs = {
