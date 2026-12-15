@@ -46,3 +46,16 @@
 .reason-cell { max-width:300px; white-space:normal; line-height:1.5; }
 
 .report-filters{margin-bottom:16px}.report-toolbar{flex-wrap:wrap}.report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.report-grid>.panel{min-width:0}.report-totals{display:flex;gap:18px;flex-wrap:wrap;padding:0 0 15px;color:#9eacc0;font-size:11px}.report-totals strong{display:block;color:#edf3fb;font:700 21px Inter,system-ui,sans-serif;margin-top:4px}.report-grid .bar-list{padding:2px 0 8px}.report-grid .table-wrap{max-height:330px;overflow:auto}.report-grid table{min-width:380px}.report-grid .panel-heading{gap:10px}.report-grid .panel-heading .table-action{white-space:nowrap}@media(max-width:950px){.report-grid{grid-template-columns:1fr}}
+/* Employee self-service portal */
+.employee-profile-panel,.employee-self-panel{margin-top:16px}
+.employee-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.profile-field{display:grid;gap:5px;padding:13px;border:1px solid #29384c;border-radius:8px;background:#0e1929}
+.profile-field span{color:#8292a8;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.profile-field strong{color:#e8eef8;font-size:13px;overflow-wrap:anywhere}
+.employee-self-panel .section-heading{padding:17px 18px 12px;margin:0}
+.employee-leave-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:0 18px 17px}
+.employee-leave-form .filter-label{display:grid;align-items:start;gap:6px}
+.employee-leave-form input{padding:9px 10px;border:1px solid #34445a;border-radius:7px;background:#0d1726;color:#edf3fb}
+.employee-leave-form .employee-reason-label{flex:1;min-width:210px}
+.employee-leave-form .primary-action{height:36px}
+@media(max-width:760px){.employee-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.employee-leave-form{align-items:stretch}.employee-leave-form .filter-label,.employee-leave-form .employee-reason-label{width:100%;min-width:100%}.employee-leave-form .primary-action{width:100%}}
