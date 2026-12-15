@@ -33,6 +33,10 @@ public class LeaveRequestController {
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public LeaveResponse create(@Valid @RequestBody CreateRequest r){
         Employee employee=employees.findById(r.employeeId()).orElseThrow(()->new NoSuchElementException("Employee not found."));
+        if (r.endDate().isBefore(r.startDate())) throw new IllegalArgumentException("Leave end date cannot be before start date.");
+        boolean overlaps = requests.existsByEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+            employee.getId(), List.of(LeaveStatus.PENDING, LeaveStatus.APPROVED), r.endDate(), r.startDate());
+        if (overlaps) throw new IllegalArgumentException("This leave request overlaps an existing pending or approved request.");
         return LeaveResponse.from(requests.save(new LeaveRequest(employee,r.startDate(),r.endDate(),r.reason().trim())));
     }
     @PostMapping("/{id}/review") public LeaveResponse review(@PathVariable UUID id,@Valid @RequestBody ReviewRequest r,Authentication auth){
