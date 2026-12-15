@@ -1,52 +1,69 @@
 # Enterprise Management System
 
-A Java-first enterprise management platform built with Java 21 and Spring Boot 3. The REST API provides account authentication and core workforce management for departments and employees.
+A Java-first enterprise management REST API built with Java 21 and Spring Boot 3. It brings together secure access, workforce administration, project delivery, attendance tracking and leave approvals.
 
 ## Technology stack
-- **Language:** Java 21
-- **Backend:** Spring Boot 3, Spring Web, Bean Validation
-- **Security:** Spring Security, JWT bearer authentication, BCrypt password hashing
-- **Persistence:** PostgreSQL, Spring Data JPA, Hibernate, Flyway
-- **Build:** Maven
-- **Testing:** JUnit 5, Mockito, Spring Boot Test
-- **Operations:** Docker, Docker Compose, GitHub Actions
+- Java 21; Spring Boot 3; Spring Web; Bean Validation
+- Spring Security; JWT bearer authentication; BCrypt; role-based authorization
+- PostgreSQL; Spring Data JPA; Hibernate; Flyway
+- OpenAPI 3; Swagger UI
+- Maven; JUnit 5; Mockito; Spring Boot Test
+- Docker; Docker Compose; GitHub Actions
 
-## Implemented API modules
-- Account registration and login
-- JWT-protected API endpoints
-- Department create, read, update and delete
-- Employee create, read, update and delete
-- Employee pagination, text search and status filtering
-- Request validation and consistent API error responses
-- Actuator health endpoint
+## Implemented modules
+- Registration and login with signed JWTs
+- Department and employee management, including pagination and search
+- Project lifecycle management
+- Task assignment, priority and workflow status
+- Attendance clock-in and clock-out records
+- Leave requests with approval/rejection workflow
+- Role protection for administrative APIs (ADMIN, HR_MANAGER)
+- Request validation, structured error responses and health checks
 
-## Run with Docker
-Copy `.env.example` to `.env`, set your own database password and a strong Base64-encoded JWT secret (at least 32 bytes before encoding), then run:
+## Run locally with Docker
+Copy .env.example to .env, change the database password, and set a unique Base64-encoded JWT secret containing at least 32 bytes before encoding.
 
 ```bash
 docker compose up --build
 ```
 
-API base URL: `http://localhost:8080/api/v1`  
-Health: `http://localhost:8080/actuator/health`
+API base URL: http://localhost:8080/api/v1
+Health: http://localhost:8080/actuator/health
+Swagger UI: http://localhost:8080/swagger-ui.html
+OpenAPI JSON: http://localhost:8080/v3/api-docs
 
 ## Authentication
-Create an account:
+Register an account using POST /api/v1/auth/register with email and password. Login at POST /api/v1/auth/login and send the returned token with protected requests using the Authorization: Bearer header.
 
-```http
-POST /api/v1/auth/register
-Content-Type: application/json
+New registrations are assigned the EMPLOYEE role. Administrative API modules require ADMIN or HR_MANAGER. For a local development environment, promote a trusted account directly in PostgreSQL:
 
-{"email":"user@example.com","password":"a-strong-password"}
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'admin@example.com';
 ```
 
-Log in at `POST /api/v1/auth/login` using the same JSON fields. Send the returned access token on protected requests:
+Log in again after changing a role so the returned token reflects the new role. Never expose database credentials or grant administrative roles through public registration.
 
-```http
-Authorization: Bearer <accessToken>
-```
+## Main endpoints
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | /api/v1/auth/register | Register account |
+| POST | /api/v1/auth/login | Authenticate |
+| GET/POST | /api/v1/departments | List/create departments |
+| GET/PUT/DELETE | /api/v1/departments/{id} | Read/update/delete department |
+| GET/POST | /api/v1/employees | Search/list/create employees |
+| GET/PUT/DELETE | /api/v1/employees/{id} | Read/update/delete employee |
+| GET/POST | /api/v1/projects | List/create projects |
+| GET/PUT/DELETE | /api/v1/projects/{id} | Read/update/delete project |
+| GET/POST | /api/v1/tasks | List/create tasks |
+| GET/PUT/DELETE | /api/v1/tasks/{id} | Read/update/delete task |
+| POST | /api/v1/attendance/clock-in | Record clock-in |
+| POST | /api/v1/attendance/{id}/clock-out | Record clock-out |
+| GET | /api/v1/attendance | Query attendance |
+| GET/POST | /api/v1/leave-requests | List/create leave requests |
+| POST | /api/v1/leave-requests/{id}/review | Approve or reject leave |
 
-New registrations receive the `EMPLOYEE` role by default. Administrative role provisioning and fine-grained authorization policies are part of the remaining security work. The default Compose JWT secret is intended only for local development; replace it before any shared or production deployment.
+## Current scope and security notes
+Attendance and leave operations are currently HR/admin-managed; employee self-service identity linking is not yet implemented. Role provisioning is intentionally not exposed as a public API. The default Compose JWT secret is for local development only: replace it before sharing or deploying the service. Review environment secrets, database backups, HTTPS, rate limiting and operational policies before production use.
 
 ## Project status
-The Java backend foundation, authentication flow, and initial employee/department modules are implemented. Automated build/test results and remaining module work are tracked through GitHub Actions and subsequent commits. Do not treat this project as production-ready until authorization policies, remaining business modules, and deployment hardening are complete.
+Core backend modules are implemented and automated checks run through GitHub Actions. The project is still under active development; passing CI does not replace end-to-end testing against a running PostgreSQL instance or a production security review.
