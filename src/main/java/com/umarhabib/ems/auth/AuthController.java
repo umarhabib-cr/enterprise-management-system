@@ -2,6 +2,7 @@ package com.umarhabib.ems.auth;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -12,12 +13,15 @@ public class AuthController {
     private final UserAccountRepository users;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final long expirationMs;
 
-    public AuthController(UserAccountRepository users, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthController(UserAccountRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
+                          @Value("${app.jwt.expiration-ms}") long expirationMs) {
         this.users = users; this.passwordEncoder = passwordEncoder; this.jwtService = jwtService;
+        this.expirationMs = expirationMs;
     }
     public record Credentials(@NotBlank @Email @Size(max=255) String email,
-                               @NotBlank @Size(min=10, max=72) String password) {}
+                              @NotBlank @Size(min=10, max=72) String password) {}
     public record AuthResponse(String accessToken, String tokenType, long expiresInSeconds, String email, String role) {}
 
     @PostMapping("/register")
@@ -37,6 +41,6 @@ public class AuthController {
         return response(user);
     }
     private AuthResponse response(UserAccount user) {
-        return new AuthResponse(jwtService.generate(user), "Bearer", 3600, user.getEmail(), user.getRole().name());
+        return new AuthResponse(jwtService.generate(user), "Bearer", expirationMs / 1000, user.getEmail(), user.getRole().name());
     }
 }
