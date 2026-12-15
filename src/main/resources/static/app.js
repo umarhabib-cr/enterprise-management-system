@@ -1,5 +1,5 @@
 const API = "/api/v1";
-const state = { token: sessionStorage.getItem("ems_token"), page: 0, size: 8, search: "", status: "", records: { departments: [], projects: [], employees: [] }, modalType: null, editingId: null, reportData: {headcount:[],attendance:null,leave:null} };
+const state = { token: sessionStorage.getItem("ems_token"), role: null, employeeProfile: null, page: 0, size: 8, search: "", status: "", records: { departments: [], projects: [], employees: [] }, modalType: null, editingId: null, reportData: {headcount:[],attendance:null,leave:null} };
 const $ = (id) => document.getElementById(id);
 const loginScreen = $("login-screen");
 const appShell = $("app-shell");
@@ -7,17 +7,21 @@ const labels = { PLANNED:"Planned", ACTIVE:"Active", ON_HOLD:"On hold", COMPLETE
 
 function setAuthenticated(user) {
   loginScreen.hidden = true; appShell.hidden = false;
+  state.role = user.role || "USER";
+  const employeeMode = state.role === "EMPLOYEE";
+  document.querySelectorAll(".admin-only").forEach(element => { element.hidden = employeeMode; });
+  $("employee-portal-link").hidden = !employeeMode;
   $("user-email").textContent = user.email || "User";
-  $("user-role").textContent = (user.role || "USER").replaceAll("_", " ");
+  $("user-role").textContent = state.role.replaceAll("_", " ");
 }
 function showLogin() {
-  state.token = null; sessionStorage.removeItem("ems_token");
+  state.token = null; state.role = null; sessionStorage.removeItem("ems_token");
   appShell.hidden = true; loginScreen.hidden = false;
 }
 async function api(path, options = {}) {
   const response = await fetch(API + path, { ...options, headers: { "Content-Type":"application/json", ...(state.token ? { Authorization:"Bearer " + state.token } : {}), ...(options.headers || {}) } });
   if (response.status === 401) { showLogin(); throw new Error("Your session has expired. Please sign in again."); }
-  if (response.status === 403) throw new Error("Your account does not have permission. Use an ADMIN or HR_MANAGER account.");
+  if (response.status === 403) throw new Error("Your account does not have permission to perform this action.");
   if (!response.ok) {
     let message = "Request failed (" + response.status + ").";
     try { const body = await response.json(); if (body.message) message = body.message; else if (body.detail) message = body.detail; } catch {}
@@ -32,12 +36,15 @@ $("login-form").addEventListener("submit", async (event) => {
   try {
     const result = await api("/auth/login", { method:"POST", body:JSON.stringify({ email:$("email").value.trim(), password:$("password").value }) });
     state.token = result.accessToken; sessionStorage.setItem("ems_token", state.token);
-    setAuthenticated(result); await loadDashboard();
+    setAuthenticated(result); if (state.role === "EMPLOYEE") { showView("employee-portal"); await loadEmployeePortal(); } else { await loadDashboard(); }
   } catch (error) { $("login-error").textContent = error.message; }
   finally { button.disabled = false; button.innerHTML = 'Sign in <span aria-hidden="true">→</span>'; }
 });
 $("logout-button").addEventListener("click", showLogin);
 $("refresh-button").addEventListener("click", loadDashboard);
+$("employee-portal-refresh").addEventListener("click", loadEmployeePortal);
+$("employee-clock-in").addEventListener("click", clockInForCurrentEmployee);
+$("employee-leave-form").addEventListener("submit", submitEmployeeLeave);
 $("previous-page").addEventListener("click", () => { if (state.page > 0) { state.page--; loadEmployees(); } });
 $("next-page").addEventListener("click", () => { state.page++; loadEmployees(); });
 let searchTimer;
@@ -85,7 +92,7 @@ function showView(view) {
   if (view === "tasks") loadTasks();
   if (view === "attendance") loadAttendance();
   if (view === "leave") loadLeaveRequests();
-  if (view === "reports") loadReports();
+  if (view === "reports") loadReports();\n  if (view === "employee-portal") loadEmployeePortal();
 }
 function setText(id, value) { $(id).textContent = value ?? "0"; }
 function renderWorkforce(data) {
@@ -144,7 +151,59 @@ async function loadTasks() {
     $("task-rows").innerHTML = state.currentTasks.length ? state.currentTasks.map(t => `<tr><td>${escapeHtml(t.title)}</td><td>${escapeHtml(t.projectName)}</td><td>${escapeHtml(t.assigneeName || "Unassigned")}</td><td>${escapeHtml(labels[t.priority] || t.priority)}</td><td><span class="status-pill">${escapeHtml(labels[t.status] || t.status)}</span></td><td>${escapeHtml(t.dueDate || "—")}</td><td><div class="row-actions"><button class="table-action" data-edit="task" data-id="${t.id}">Edit</button><button class="table-action danger" data-delete="task" data-id="${t.id}">Delete</button></div></td></tr>`).join("") : '<tr><td colspan="7" class="empty-cell">No tasks created yet.</td></tr>';
   } catch (error) { $("task-rows").innerHTML = `<tr><td colspan="7" class="empty-cell">${escapeHtml(error.message)}</td></tr>`; }
 }
-function formatDate(value) { return value ? new Date(value).toLocaleDateString() : "—"; }
+
+async function loadEmployeePortal() {
+  if (!state.token || state.role !== "EMPLOYEE") return;
+  $("employee-portal-error").hidden = true;
+  $("employee-portal-refresh").disabled = true;
+  try {
+    const [profile, attendanceRows, leaveRows] = await Promise.all([
+      api("/me/profile"), api("/me/attendance"), api("/me/leave-requests")
+    ]);
+    state.employeeProfile = profile;
+    $("employee-profile").innerHTML = [
+      ["Name", [profile.firstName, profile.lastName].filter(Boolean).join(" ")],
+      ["Work email", profile.email], ["Job title", profile.jobTitle],
+      ["Department", profile.departmentName || "Unassigned"],
+      ["Hire date", profile.hireDate || "—"], ["Status", labels[profile.status] || profile.status]
+    ].map(([label,value]) => `<div class="profile-field"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value || "—")}</strong></div>`).join("");
+    $("employee-attendance-rows").innerHTML = attendanceRows.length ? attendanceRows.map(row => {
+      const action = row.clockOut ? "—" : `<button class="table-action" data-self-clock-out="${row.id}">Clock out</button>`;
+      return `<tr><td>${escapeHtml(row.workDate)}</td><td>${escapeHtml(formatTimestamp(row.clockIn))}</td><td>${escapeHtml(formatTimestamp(row.clockOut))}</td><td>${escapeHtml(row.note || "—")}</td><td>${action}</td></tr>`;
+    }).join("") : '<tr><td colspan="5" class="empty-cell">No attendance records yet.</td></tr>';
+    $("employee-leave-rows").innerHTML = leaveRows.length ? leaveRows.map(row => `<tr><td>${escapeHtml(row.startDate)} – ${escapeHtml(row.endDate)}</td><td class="reason-cell">${escapeHtml(row.reason)}</td><td><span class="status-pill">${escapeHtml(labels[row.status] || row.status)}</span></td><td>${escapeHtml(row.reviewer || "Awaiting review")}</td><td>${escapeHtml(formatTimestamp(row.createdAt))}</td></tr>`).join("") : '<tr><td colspan="5" class="empty-cell">You have not submitted any leave requests.</td></tr>';
+  } catch (error) {
+    $("employee-portal-error").textContent = error.message;
+    $("employee-portal-error").hidden = false;
+  } finally { $("employee-portal-refresh").disabled = false; }
+}
+function formatTimestamp(value) { return value ? new Date(value).toLocaleString() : "—"; }
+async function clockInForCurrentEmployee() {
+  $("employee-clock-in").disabled = true;
+  try { await api("/me/attendance/clock-in", {method:"POST"}); await loadEmployeePortal(); }
+  catch (error) { $("employee-portal-error").textContent = error.message; $("employee-portal-error").hidden = false; }
+  finally { $("employee-clock-in").disabled = false; }
+}
+async function clockOutForCurrentEmployee(id) {
+  try { await api("/me/attendance/" + encodeURIComponent(id) + "/clock-out", {method:"POST"}); await loadEmployeePortal(); }
+  catch (error) { $("employee-portal-error").textContent = error.message; $("employee-portal-error").hidden = false; }
+}
+async function submitEmployeeLeave(event) {
+  event.preventDefault();
+  $("employee-leave-error").textContent = "";
+  const submit = event.currentTarget.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    await api("/me/leave-requests", {method:"POST", body:JSON.stringify({
+      startDate:$("employee-leave-start").value, endDate:$("employee-leave-end").value,
+      reason:$("employee-leave-reason").value.trim()
+    })});
+    event.currentTarget.reset();
+    await loadEmployeePortal();
+  } catch (error) { $("employee-leave-error").textContent = error.message; }
+  finally { submit.disabled = false; }
+}
+\nfunction formatDate(value) { return value ? new Date(value).toLocaleDateString() : "—"; }
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g,char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char])); }
 
 const enumOptions = values => values.map(value => ({value,label:labels[value] || value}));
