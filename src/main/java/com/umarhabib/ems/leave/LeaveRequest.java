@@ -10,12 +10,12 @@ import java.util.UUID;
 @Table(name="leave_requests")
 public class LeaveRequest {
     @Id private UUID id;
-    @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="employee_id",nullable=false) private Employee employee;
+    @ManyToOne(fetch=FetchType.EAGER,optional=false) @JoinColumn(name="employee_id",nullable=false) private Employee employee;
     @Column(name="start_date",nullable=false) private LocalDate startDate;
     @Column(name="end_date",nullable=false) private LocalDate endDate;
     @Column(nullable=false,length=1000) private String reason;
     @Enumerated(EnumType.STRING) @Column(nullable=false,length=20) private LeaveStatus status;
-    @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="reviewer_id") private UserAccount reviewer;
+    @ManyToOne(fetch=FetchType.EAGER) @JoinColumn(name="reviewer_id") private UserAccount reviewer;
     @Column(name="reviewed_at") private Instant reviewedAt;
     @Column(name="created_at",nullable=false,updatable=false) private Instant createdAt;
     protected LeaveRequest(){}
