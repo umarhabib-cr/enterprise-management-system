@@ -111,7 +111,7 @@ async function start() {
   if (!state.token) return;
   try {
     const payload = JSON.parse(atob(state.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    setAuthenticated({ email: payload.sub, role: Array.isArray(payload.roles) ? payload.roles[0]?.replace("ROLE_", "") : "USER" });
+    setAuthenticated({ email: payload.sub, role: payload.role || "USER" });
     await loadDashboard();
   } catch { showLogin(); }
 }
