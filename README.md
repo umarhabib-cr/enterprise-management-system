@@ -34,7 +34,9 @@ Swagger UI: http://localhost:8080/swagger-ui.html
 OpenAPI JSON: http://localhost:8080/v3/api-docs
 
 ## Web dashboard
-The application includes a responsive browser-based admin dashboard served by the same Spring Boot application at `http://localhost:8080/`. It provides a sign-in screen, workforce and project summary cards, task status breakdown, employee directory search/filtering and pagination. The dashboard uses the existing JWT-protected REST APIs; access to management data requires an ADMIN or HR_MANAGER account. Static dashboard assets are served by Spring Boot and do not require a separate frontend server or external font/CDN dependency.
+The application includes a responsive browser-based admin dashboard served by the same Spring Boot application at `http://localhost:8080/`. It provides a sign-in screen, workforce and project summary cards, task status breakdown, employee directory search/filtering/pagination, and create/edit/deactivate workflows for employees. It also includes department management, project lifecycle management, and task assignment/status/priority workflows. The dashboard uses the existing JWT-protected REST APIs; access to management data requires an ADMIN or HR_MANAGER account. Static dashboard assets are served by Spring Boot and do not require a separate frontend server or external font/CDN dependency.
+
+The dashboard uses modal forms and the existing REST API validations. Employee deactivation preserves the employee record; department/project deletion may be rejected by the database when related records still depend on them.
 
 ## Authentication
 Register an account using POST /api/v1/auth/register with email and password. Login at POST /api/v1/auth/login and send the returned token with protected requests using the Authorization: Bearer header.
