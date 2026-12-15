@@ -75,7 +75,9 @@ document.addEventListener("click", async (event) => {
   const clockOut = event.target.closest("[data-clock-out]");
   if (clockOut) await clockOutAttendance(clockOut.dataset.clockOut);
   const review = event.target.closest("[data-review-leave]");
-  if (review) await reviewLeaveRequest(review.dataset.reviewLeave, review.dataset.decision);\n  const selfClockOut = event.target.closest("[data-self-clock-out]");\n  if (selfClockOut) await clockOutForCurrentEmployee(selfClockOut.dataset.selfClockOut);
+  if (review) await reviewLeaveRequest(review.dataset.reviewLeave, review.dataset.decision);
+  const selfClockOut = event.target.closest("[data-self-clock-out]");
+  if (selfClockOut) await clockOutForCurrentEmployee(selfClockOut.dataset.selfClockOut);
 });
 $("modal-close").addEventListener("click", closeModal);
 document.addEventListener("keydown", event => { if (event.key === "Escape" && !$("record-modal").hidden) closeModal(); });
