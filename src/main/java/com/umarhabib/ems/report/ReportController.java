@@ -83,6 +83,6 @@ public class ReportController {
 
     private void validateRange(LocalDate from,LocalDate to) {
         if(from==null||to==null||to.isBefore(from)) throw new IllegalArgumentException("A valid date range is required.");
-        if(from.plusDays(366).isBefore(to)) throw new IllegalArgumentException("Report date range cannot exceed 366 days.");
+        if(from.plusDays(365).isBefore(to)) throw new IllegalArgumentException("Report date range cannot exceed 366 days.");
     }
 }
