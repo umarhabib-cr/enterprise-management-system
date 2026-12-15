@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Northstar | Enterprise Management</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="login-screen" class="login-shell">
+    <section class="login-card">
+      <div class="brand-mark">N</div>
+      <p class="eyebrow">ENTERPRISE MANAGEMENT SYSTEM</p>
+      <h1>Welcome back</h1>
+      <p class="muted">Sign in to manage your people, projects and operations.</p>
+      <form id="login-form">
+        <label for="email">Work email</label>
+        <input id="email" name="email" type="email" autocomplete="username" placeholder="admin@company.com" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="10" required>
+        <button class="primary-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+        <p id="login-error" class="form-error" role="alert"></p>
+      </form>
+      <p class="login-footnote">Access is restricted to authorized administrators and HR managers.</p>
+    </section>
+  </main>
+
+  <div id="app-shell" class="app-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Northstar home"><span class="brand-mark small">N</span><span>northstar<small>PEOPLE & OPERATIONS</small></span></a>
+      <p class="nav-caption">WORKSPACE</p>
+      <nav>
+        <a class="nav-link active" href="#overview"><span>▦</span> Overview</a>
+        <a class="nav-link" href="#employees"><span>♙</span> Employees</a>
+        <a class="nav-link" href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><span>⌘</span> API Explorer</a>
+      </nav>
+      <div class="sidebar-bottom"><div class="secure-indicator"><i></i> Secure workspace</div><button id="logout-button" class="logout-button">↪ &nbsp; Sign out</button></div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">WORKSPACE / OVERVIEW</p><h1>Good to see you</h1></div>
+        <div class="user-chip"><span class="avatar">U</span><span><strong id="user-email">User</strong><small id="user-role">Administrator</small></span></div>
+      </header>
+      <section id="overview" class="page-section">
+        <div class="section-heading"><div><h2>Organization overview</h2><p class="muted">A live snapshot of your workforce and operations.</p></div><button id="refresh-button" class="secondary-button">↻ &nbsp; Refresh data</button></div>
+        <div id="load-error" class="notice" hidden></div>
+        <div class="metric-grid">
+          <article class="metric-card"><div class="metric-top"><span>Total employees</span><span class="metric-icon blue">♙</span></div><strong id="total-employees">—</strong><small>Across all departments</small></article>
+          <article class="metric-card"><div class="metric-top"><span>Active employees</span><span class="metric-icon green">✓</span></div><strong id="active-employees">—</strong><small>Currently active</small></article>
+          <article class="metric-card"><div class="metric-top"><span>Active projects</span><span class="metric-icon violet">◇</span></div><strong id="active-projects">—</strong><small>In progress</small></article>
+          <article class="metric-card"><div class="metric-top"><span>Pending leave</span><span class="metric-icon amber">◷</span></div><strong id="pending-leave">—</strong><small>Awaiting review</small></article>
+        </div>
+        <div class="panel-grid">
+          <section class="panel"><div class="panel-heading"><div><h3>Workforce status</h3><p class="muted">Employee distribution</p></div><span class="panel-kicker">LIVE</span></div><div id="workforce-chart" class="bar-list"><p class="muted">Loading workforce data…</p></div></section>
+          <section class="panel"><div class="panel-heading"><div><h3>Task progress</h3><p class="muted">Current task breakdown</p></div></div><div id="task-summary" class="task-summary"><p class="muted">Loading task data…</p></div></section>
+        </div>
+      </section>
+      <section id="employees" class="page-section employee-section">
+        <div class="section-heading"><div><h2>Employee directory</h2><p class="muted">Search and review employee records.</p></div></div>
+        <div class="panel table-panel">
+          <div class="table-toolbar"><input id="employee-search" type="search" placeholder="Search by name or email…" aria-label="Search employees"><select id="status-filter" aria-label="Filter by employee status"><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="INACTIVE">Inactive</option></select></div>
+          <div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>ROLE</th><th>DEPARTMENT</th><th>STATUS</th><th>HIRE DATE</th></tr></thead><tbody id="employee-rows"><tr><td colspan="5" class="empty-cell">Sign in to load employee records.</td></tr></tbody></table></div>
+          <div class="table-footer"><span id="employee-count">—</span><div><button id="previous-page" class="page-button" disabled>←</button><span id="page-label">Page 1</span><button id="next-page" class="page-button" disabled>→</button></div></div>
+        </div>
+      </section>
+      <footer>Northstar Enterprise Management <span>Java 21 · Spring Boot · PostgreSQL</span></footer>
+    </main>
+  </div>
+</body>
+</html>
