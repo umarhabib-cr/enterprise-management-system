@@ -9,7 +9,7 @@ import java.util.UUID;
 @Table(name="attendance_records")
 public class AttendanceRecord {
     @Id private UUID id;
-    @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="employee_id",nullable=false) private Employee employee;
+    @ManyToOne(fetch=FetchType.EAGER,optional=false) @JoinColumn(name="employee_id",nullable=false) private Employee employee;
     @Column(name="work_date",nullable=false) private LocalDate workDate;
     @Column(name="clock_in") private Instant clockIn;
     @Column(name="clock_out") private Instant clockOut;
