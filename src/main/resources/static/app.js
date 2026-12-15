@@ -77,7 +77,8 @@ document.addEventListener("click", async (event) => {
   const review = event.target.closest("[data-review-leave]");
   if (review) await reviewLeaveRequest(review.dataset.reviewLeave, review.dataset.decision);
   const linkAccount = event.target.closest("[data-link-account]");
-  if (linkAccount) await linkEmployeeAccount(linkAccount.dataset.linkAccount);\n  const selfClockOut = event.target.closest("[data-self-clock-out]");
+  if (linkAccount) await linkEmployeeAccount(linkAccount.dataset.linkAccount);
+  const selfClockOut = event.target.closest("[data-self-clock-out]");
   if (selfClockOut) await clockOutForCurrentEmployee(selfClockOut.dataset.selfClockOut);
 });
 $("modal-close").addEventListener("click", closeModal);
@@ -149,7 +150,8 @@ async function linkEmployeeAccount(id) {
     alert("Login account linked successfully.");
   } catch (error) { alert(error.message); }
 }
-\nasync function loadDepartments() {
+
+async function loadDepartments() {
   try {
     state.records.departments = await api("/departments");
     $("department-rows").innerHTML = state.records.departments.length ? state.records.departments.map(d => `<tr><td>${escapeHtml(d.name)}</td><td>${escapeHtml(d.description || "—")}</td><td>${formatDate(d.createdAt)}</td><td><div class="row-actions"><button class="table-action" data-edit="department" data-id="${d.id}">Edit</button><button class="table-action danger" data-delete="department" data-id="${d.id}">Delete</button></div></td></tr>`).join("") : '<tr><td colspan="4" class="empty-cell">No departments created yet.</td></tr>';
@@ -219,7 +221,8 @@ async function submitEmployeeLeave(event) {
   } catch (error) { $("employee-leave-error").textContent = error.message; }
   finally { submit.disabled = false; }
 }
-\nfunction formatDate(value) { return value ? new Date(value).toLocaleDateString() : "—"; }
+
+function formatDate(value) { return value ? new Date(value).toLocaleDateString() : "—"; }
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g,char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char])); }
 
 const enumOptions = values => values.map(value => ({value,label:labels[value] || value}));
