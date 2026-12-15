@@ -1,5 +1,7 @@
 package com.umarhabib.ems.employee;
 
+import com.umarhabib.ems.auth.UserAccount;
+import com.umarhabib.ems.auth.UserAccountRepository;
 import com.umarhabib.ems.department.Department;
 import com.umarhabib.ems.department.DepartmentRepository;
 import jakarta.validation.Valid;
@@ -18,14 +20,16 @@ import java.util.UUID;
 public class EmployeeController {
     private final EmployeeRepository employees;
     private final DepartmentRepository departments;
-    public EmployeeController(EmployeeRepository employees, DepartmentRepository departments) {
-        this.employees = employees; this.departments = departments;
+    private final UserAccountRepository users;
+    public EmployeeController(EmployeeRepository employees, DepartmentRepository departments, UserAccountRepository users) {
+        this.employees = employees; this.departments = departments; this.users = users;
     }
 
     public record EmployeeRequest(@NotBlank @Size(max=80) String firstName,
         @NotBlank @Size(max=80) String lastName, @NotBlank @Email @Size(max=255) String email,
         @NotBlank @Size(max=120) String jobTitle, @NotNull LocalDate hireDate,
         UUID departmentId, EmployeeStatus status) {}
+    public record AccountLinkRequest(@NotBlank @Email @Size(max=255) String email) {}
     public record EmployeeResponse(UUID id, String firstName, String lastName, String email,
         String jobTitle, EmployeeStatus status, LocalDate hireDate, UUID departmentId,
         String departmentName, Instant createdAt) {
@@ -65,6 +69,14 @@ public class EmployeeController {
         if (employees.existsByEmailIgnoreCase(request.email().trim())) throw new IllegalArgumentException("Employee email already exists.");
         return EmployeeResponse.from(employees.save(new Employee(request.firstName().trim(), request.lastName().trim(),
             request.email().trim(), request.jobTitle().trim(), request.hireDate(), department(request.departmentId()))));
+    }
+    @PostMapping("/{id}/link-account")
+    public EmployeeResponse linkAccount(@PathVariable UUID id, @Valid @RequestBody AccountLinkRequest request) {
+        Employee employee = find(id);
+        UserAccount account = users.findByEmailIgnoreCase(request.email().trim())
+            .orElseThrow(() -> new java.util.NoSuchElementException("No login account exists for that email."));
+        employee.linkAccount(account);
+        return EmployeeResponse.from(employees.save(employee));
     }
     @PutMapping("/{id}")
     public EmployeeResponse update(@PathVariable UUID id, @Valid @RequestBody EmployeeRequest request) {
