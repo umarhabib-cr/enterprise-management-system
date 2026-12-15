@@ -1,5 +1,5 @@
 const API = "/api/v1";
-const state = { token: sessionStorage.getItem("ems_token"), page: 0, size: 8, search: "", status: "", records: { departments: [], projects: [], employees: [] }, modalType: null, editingId: null };
+const state = { token: sessionStorage.getItem("ems_token"), page: 0, size: 8, search: "", status: "", records: { departments: [], projects: [], employees: [] }, modalType: null, editingId: null, reportData: {headcount:[],attendance:null,leave:null} };
 const $ = (id) => document.getElementById(id);
 const loginScreen = $("login-screen");
 const appShell = $("app-shell");
@@ -46,6 +46,12 @@ $("status-filter").addEventListener("change", (event) => { state.status = event.
 $("attendance-date").addEventListener("change", loadAttendance);
 $("attendance-clear").addEventListener("click", () => { $("attendance-date").value = ""; loadAttendance(); });
 $("leave-status-filter").addEventListener("change", loadLeaveRequests);
+$("run-reports").addEventListener("click", loadReports);
+$("report-from").addEventListener("change", loadReports);
+$("report-to").addEventListener("change", loadReports);
+$("export-headcount").addEventListener("click", () => exportHeadcount());
+$("export-attendance").addEventListener("click", () => exportAttendance());
+$("export-leave").addEventListener("click", () => exportLeave());
 document.querySelectorAll("[data-view]").forEach(link => link.addEventListener("click", () => showView(link.dataset.view)));
 document.addEventListener("click", async (event) => {
   const create = event.target.closest("[data-create]");
@@ -79,6 +85,7 @@ function showView(view) {
   if (view === "tasks") loadTasks();
   if (view === "attendance") loadAttendance();
   if (view === "leave") loadLeaveRequests();
+  if (view === "reports") loadReports();
 }
 function setText(id, value) { $(id).textContent = value ?? "0"; }
 function renderWorkforce(data) {
@@ -237,6 +244,38 @@ async function reviewLeaveRequest(id, decision) {
   try { await api("/leave-requests/" + id + "/review", {method:"POST",body:JSON.stringify({decision})}); await Promise.all([loadLeaveRequests(),loadDashboard()]); } catch (error) { alert(error.message); }
 }
 function formatDateTime(value) { return value ? new Date(value).toLocaleString() : "—"; }
+function isoDate(date) { return date.getFullYear() + "-" + String(date.getMonth()+1).padStart(2,"0") + "-" + String(date.getDate()).padStart(2,"0"); }
+async function loadReports() {
+  if (!state.token) return;
+  $("reports-error").hidden = true;
+  if (!$("report-to").value) $("report-to").value = isoDate(new Date());
+  if (!$("report-from").value) { const start = new Date(); start.setDate(start.getDate()-29); $("report-from").value = isoDate(start); }
+  const from = $("report-from").value, to = $("report-to").value;
+  if (!from || !to || from > to) { $("reports-error").textContent = "Choose a valid date range: the start date must be on or before the end date."; $("reports-error").hidden = false; return; }
+  const query = "?from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to);
+  $("run-reports").disabled = true;
+  try {
+    const [headcount,attendanceReport,leaveReport] = await Promise.all([api("/reports/headcount-by-department"),api("/reports/attendance"+query),api("/reports/leave"+query)]);
+    state.reportData = {headcount,attendance:attendanceReport,leave:leaveReport};
+    const max = Math.max(1,...headcount.map(x=>Number(x.employeeCount||0)));
+    $("report-headcount").innerHTML = headcount.length ? headcount.map(x=>"<div class=\"bar-row\"><span>"+escapeHtml(x.department)+"</span><div class=\"bar-track\"><div class=\"bar-fill\" style=\"width:"+Math.round(Number(x.employeeCount||0)/max*100)+"%\"></div></div><span class=\"bar-value\">"+x.employeeCount+"</span></div>").join("") : "<p class=\"muted\">No department headcount data.</p>";
+    $("attendance-report-totals").innerHTML = "<div>Total records<strong>"+attendanceReport.totalRecords+"</strong></div><div>Completed<strong>"+attendanceReport.completedRecords+"</strong></div><div>Still open<strong>"+attendanceReport.openRecords+"</strong></div>";
+    $("attendance-report-rows").innerHTML = attendanceReport.daily.length ? attendanceReport.daily.map(x=>"<tr><td>"+escapeHtml(x.date)+"</td><td>"+x.totalRecords+"</td><td>"+x.completedRecords+"</td><td>"+x.openRecords+"</td></tr>").join("") : "<tr><td colspan=\"4\" class=\"empty-cell\">No attendance records in this period.</td></tr>";
+    $("leave-report-totals").innerHTML = "<div>Total requests<strong>"+leaveReport.totalRequests+"</strong></div><div>Period<strong>"+escapeHtml(from)+" – "+escapeHtml(to)+"</strong></div>";
+    const maxLeave = Math.max(1,...leaveReport.byStatus.map(x=>Number(x.count||0)));
+    $("leave-report-status").innerHTML = leaveReport.byStatus.map(x=>"<div class=\"bar-row\"><span>"+escapeHtml(labels[x.status]||x.status)+"</span><div class=\"bar-track\"><div class=\"bar-fill\" style=\"width:"+Math.round(Number(x.count||0)/maxLeave*100)+"%\"></div></div><span class=\"bar-value\">"+x.count+"</span></div>").join("");
+  } catch (error) { $("reports-error").textContent = error.message; $("reports-error").hidden = false; }
+  finally { $("run-reports").disabled = false; }
+}
+function downloadCsv(filename,headers,rows) {
+  const quote = value => "\"" + String(value ?? "").replace(/"/g,"\"\"") + "\"";
+  const csv = [headers.map(quote).join(","),...rows.map(row=>row.map(quote).join(","))].join("\r\n");
+  const blob = new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href=url; link.download=filename; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+}
+function exportHeadcount() { const rows=state.reportData.headcount; if (!rows.length) { alert("Load report data before exporting."); return; } downloadCsv("department-headcount.csv",["Department","Employee count"],rows.map(x=>[x.department,x.employeeCount])); }
+function exportAttendance() { const report=state.reportData.attendance; if (!report) { alert("Load report data before exporting."); return; } downloadCsv("attendance-report-"+report.from+"-to-"+report.to+".csv",["Date","Total records","Completed","Open"],report.daily.map(x=>[x.date,x.totalRecords,x.completedRecords,x.openRecords])); }
+function exportLeave() { const report=state.reportData.leave; if (!report) { alert("Load report data before exporting."); return; } downloadCsv("leave-summary-"+report.from+"-to-"+report.to+".csv",["Status","Request count"],report.byStatus.map(x=>[x.status,x.count])); }
 async function start() {
   if (!state.token) return;
   try {
