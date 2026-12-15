@@ -23,7 +23,9 @@ public class SecurityConfig {
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/auth/**", "/actuator/health", "/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                .requestMatchers("/", "/index.html", "/app.js", "/styles.css", "/favicon.ico",
+                    "/api/v1/auth/**", "/actuator/health", "/actuator/health/**",
+                    "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, exception) ->
                 response.sendError(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED, "Authentication required")))
