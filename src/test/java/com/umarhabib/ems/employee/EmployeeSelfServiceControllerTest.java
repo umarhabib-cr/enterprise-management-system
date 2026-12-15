@@ -81,7 +81,7 @@ class EmployeeSelfServiceControllerTest {
 
         var response = controller.clockIn(new EmployeeSelfServiceController.ClockInRequest("Working remotely"), authentication);
 
-        assertEquals(employee.getId(), response.id() == null ? null : employee.getId());
+        assertNotNull(response.id());
         assertNotNull(response.workDate());
         verify(attendance).save(any(AttendanceRecord.class));
     }
