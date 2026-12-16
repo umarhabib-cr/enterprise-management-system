@@ -49,6 +49,16 @@ docker compose --env-file .env.production -f docker-compose.production.yml up -d
 
 The production profile disables Swagger/OpenAPI, limits Actuator health details, and configures forwarded HTTPS headers. Caddy handles TLS certificates and baseline security headers. See [Production Deployment](docs/PRODUCTION_DEPLOYMENT.md) for DNS, firewall, backup, recovery and operational instructions. Never commit `.env.production`.
 
+## Production operations scripts
+
+Operational helpers are available under `scripts/`:
+
+- `./scripts/deploy-production.sh` validates production settings and starts or updates the Docker Compose stack.
+- `./scripts/backup-production.sh` creates a compressed PostgreSQL logical backup with restrictive local file permissions.
+- `./scripts/restore-production.sh path/to/backup.sql.gz` restores a backup after an explicit destructive-operation confirmation.
+
+Read [Production Operations Scripts](scripts/README.md) before using them. Backups must be copied to encrypted off-server storage; rehearse restores in an isolated environment. These scripts do not provision a server, configure DNS/firewalls, or provide managed secret storage.
+
 ## Dashboard
 
 The same Spring Boot application serves the responsive browser dashboard; no separate frontend server or external font/CDN dependency is required.
