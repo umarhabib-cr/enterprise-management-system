@@ -83,6 +83,8 @@ public class EmployeeController {
     @PutMapping("/{id}")
     public EmployeeResponse update(@PathVariable UUID id, @Valid @RequestBody EmployeeRequest request) {
         Employee employee = find(id);
+        if (employee.getUserAccount() != null && !employee.getEmail().equalsIgnoreCase(request.email().trim()))
+            throw new IllegalArgumentException("An employee email cannot be changed while a login account is linked. Update the account email through the approved identity-management process first.");
         if (!employee.getEmail().equalsIgnoreCase(request.email().trim()) && employees.existsByEmailIgnoreCase(request.email().trim()))
             throw new IllegalArgumentException("Employee email already exists.");
         employee.update(request.firstName().trim(), request.lastName().trim(), request.email().trim(),
