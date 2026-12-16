@@ -36,6 +36,19 @@ docker compose up --build
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - OpenAPI JSON: http://localhost:8080/v3/api-docs
 
+## Production deployment
+
+A separate production Compose stack is provided with PostgreSQL isolated from the public network, a private API container, and Caddy-managed HTTPS:
+
+```bash
+cp .env.production.example .env.production
+# Edit .env.production with unique database/JWT secrets, domain and ACME email.
+chmod 600 .env.production
+docker compose --env-file .env.production -f docker-compose.production.yml up -d --build
+```
+
+The production profile disables Swagger/OpenAPI, limits Actuator health details, and configures forwarded HTTPS headers. Caddy handles TLS certificates and baseline security headers. See [Production Deployment](docs/PRODUCTION_DEPLOYMENT.md) for DNS, firewall, backup, recovery and operational instructions. Never commit `.env.production`.
+
 ## Dashboard
 
 The same Spring Boot application serves the responsive browser dashboard; no separate frontend server or external font/CDN dependency is required.
