@@ -75,6 +75,10 @@ public class EmployeeController {
         Employee employee = find(id);
         UserAccount account = users.findByEmailIgnoreCase(request.email().trim())
             .orElseThrow(() -> new java.util.NoSuchElementException("No login account exists for that email."));
+        if (account.getRole() != com.umarhabib.ems.auth.UserRole.EMPLOYEE)
+            throw new IllegalArgumentException("Only an EMPLOYEE login account can be linked to an employee record.");
+        if (!account.isEnabled())
+            throw new IllegalArgumentException("The login account is disabled and cannot be linked.");
         if (employees.existsByUserAccount_Id(account.getId()))
             throw new IllegalArgumentException("This login account is already linked to another employee.");
         employee.linkAccount(account);
