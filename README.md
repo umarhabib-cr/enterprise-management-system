@@ -36,6 +36,20 @@ docker compose up --build
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - OpenAPI JSON: http://localhost:8080/v3/api-docs
 
+## Windows local startup
+
+On Windows, install Docker Desktop with the WSL 2 backend and start it. Then run this from PowerShell in the repository folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
+```
+
+The helper creates a local `.env` with random credentials when needed, builds the containers and waits for the health endpoint. Open `http://localhost:8080/` when it reports healthy. To stop containers without deleting database data, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
+```
+
 ## Production deployment
 
 A separate production Compose stack is provided with PostgreSQL isolated from the public network, a private API container, and Caddy-managed HTTPS:
