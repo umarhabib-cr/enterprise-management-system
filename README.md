@@ -59,7 +59,7 @@ Content-Type: application/json
 {"email":"employee@company.com"}
 ```
 
-The link operation rejects missing accounts, mismatched email addresses and attempts to link an employee who is already linked. The database enforces a unique account link. Account linking is not available to employees or public registration.
+The link operation rejects missing or disabled accounts, non-EMPLOYEE roles, mismatched email addresses and attempts to link an employee who is already linked. The database enforces a unique account link. Account linking is not available to employees or public registration.
 
 For local development only, promote a trusted account directly in PostgreSQL:
 
