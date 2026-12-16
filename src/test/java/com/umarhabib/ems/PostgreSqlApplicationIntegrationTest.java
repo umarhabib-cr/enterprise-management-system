@@ -65,5 +65,38 @@ class PostgreSqlApplicationIntegrationTest {
             .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/me/profile").header("Authorization", "Bearer " + token))
             .andExpect(status().isNotFound());
+        java.util.UUID employeeId = java.util.UUID.randomUUID();
+        jdbcTemplate.update("""
+            insert into employees (id, first_name, last_name, email, job_title, status, hire_date, user_id)
+            select ?, 'Integration', 'Employee', email, 'QA Engineer', 'ACTIVE', CURRENT_DATE, id
+            from users where email = 'integration@example.com'
+            """, employeeId);
+        mockMvc.perform(get("/api/v1/me/profile").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(employeeId.toString()))
+            .andExpect(jsonPath("$.email").value("integration@example.com"));
+
+        mockMvc.perform(post("/api/v1/me/attendance/clock-in")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.workDate").exists())
+            .andExpect(jsonPath("$.clockIn").exists());
+        mockMvc.perform(get("/api/v1/me/attendance").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(post("/api/v1/me/attendance/clock-in")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/me/leave-requests")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"startDate\":\"2030-03-10\",\"endDate\":\"2030-03-12\",\"reason\":\"Personal leave\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("PENDING"));
+        mockMvc.perform(get("/api/v1/me/leave-requests").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1));
+
     }
 }
