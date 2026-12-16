@@ -359,7 +359,8 @@ async function start() {
   try {
     const payload = JSON.parse(atob(state.token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
     setAuthenticated({email:payload.sub,role:payload.role || "USER"});
-    await loadDashboard();
+    if (state.role === "EMPLOYEE") { showView("employee-portal"); await loadEmployeePortal(); }
+    else { await loadDashboard(); }
   } catch { showLogin(); }
 }
 start();
