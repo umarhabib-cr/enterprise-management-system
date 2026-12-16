@@ -37,6 +37,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate production operations scripts
+        run: bash -n scripts/deploy-production.sh scripts/backup-production.sh scripts/restore-production.sh
       - name: Validate Compose configuration
         run: docker compose config --quiet
       - name: Validate production Compose configuration
