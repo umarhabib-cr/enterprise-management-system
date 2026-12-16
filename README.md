@@ -157,4 +157,8 @@ The suite includes unit tests for domain behavior, JWT handling, reporting, acco
 
 ## Project status
 
-The core management modules and employee self-service workflow are implemented. The next verification stage is to run the full CI pipeline against the latest commit and exercise the application end-to-end with PostgreSQL and browser sessions for each role.
+The core management modules, employee self-service workflow, Docker-based local setup, production Compose stack, HTTPS reverse proxy, and operational deployment/backup/restore scripts are implemented. GitHub Actions verifies the Java build and tests, dashboard assets, Compose configurations, shell script syntax and Docker image build.
+
+Docker Desktop is required for the one-command Windows local setup and for running the Testcontainers PostgreSQL integration test locally. The Java application can also be run without Docker if Java 21, Maven and PostgreSQL are installed separately.
+
+Still required before a real production launch: deploy to an owner-controlled Linux server and domain, configure unique production secrets, exercise browser workflows for each role, and rehearse encrypted off-server backup restoration. Passing CI is not a substitute for those environment-specific checks.
